@@ -16,6 +16,7 @@ def _default_capabilities() -> Dict[str, bool]:
         "system.clipboard": False,
         "system.ocr": False,
         "internet.spotify": False,
+        "internet.browser": False,
         "productivity.excel": False,
     }
 

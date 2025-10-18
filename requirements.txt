@@ -11,3 +11,5 @@ pillow>=10.0
 spotipy>=2.23
 elevenlabs>=1.2
 google-generativeai>=0.7
+requests>=2.31
+duckduckgo-search>=5.2

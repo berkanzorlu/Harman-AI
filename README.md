@@ -7,10 +7,11 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 ## Özellikler
 
 - 🎯 **Komut Yöneticisi** – `JarvisAssistant` sınıfı, eklenebilir komutlar ile metin tabanlı etkileşim sağlar.
-- 🗂️ **Dosya Yönetimi** – Dosya arama, geri dönüşüm kutusuna taşıma veya kalıcı silme fonksiyonları (`assistant.automation.files`).
+- 🗂️ **Dosya Yönetimi** – Dosya arama, geri dönüşüm kutusuna taşıma, kalıcı silme ve şablon üretimi (`assistant.automation.files`).
 - 🪟 **Uygulama Kontrolü** – Windows üzerinde uygulama açma/kapatma (`assistant.automation.apps`).
 - 📊 **Excel Otomasyonu** – `openpyxl` tabanlı hücre ve tablo yazma yardımcıları (`assistant.automation.excel`).
-- 🔊 **Sesli Etkileşim Arayüzleri** – `pyttsx3`, ElevenLabs ve `speech_recognition` için sarmalayıcılar (`assistant.speech`).
+- 🌐 **Web ve Medya Otomasyonu** – Resmi siteleri bulup açma, Google araması ve YouTube video açma (`assistant.automation.web`).
+- 🔊 **Sesli Etkileşim Arayüzleri** – ElevenLabs Türkçe doğal ses seçimi ve `pyttsx3` yedeği (`assistant.speech`).
 - 🤖 **Gemini Planlayıcısı** – Doğal dil komutlarını komut setine dönüştürmek için Google Gemini 2.5 Flash entegrasyonu (`assistant.ai`).
 - 🎵 **Spotify**, 🖼️ **OCR**, 📄 **PDF** gibi isteğe bağlı eklentiler (`assistant.plugins`).
 - 💡 **CLI Deneyimi** – Terminal üzerinden tek komut veya etkileşimli kullanım (`python -m assistant.cli`).
@@ -71,7 +72,11 @@ python -m assistant.cli --interactive
 - `uygulama_kapat notepad.exe`
 - `dosya_ara rapor C:\\Users\\Public`
 - `dosya_sil C:\\Users\\Public\\rapor.xlsx`
+- `dosya_olustur C:\\projeler\\notlar.txt "Harman'dan merhaba"`
+- `html_bakim C:\\projeler\\bakim-sayfasi`
 - `excel_yaz calisma.xlsx Sheet1 A1 "Merhaba Dünya"`
+- `web_resmi "Türkiye Jokey Kulübü resmi sitesi"`
+- `youtube_oynat "Ankara at yarışı"`
 
 Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden gelir. Yeni bir yetenek eklemek için `Command` nesnesi oluşturup `JarvisAssistant.register` ile kaydedebilirsiniz.
 
@@ -81,6 +86,7 @@ Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden geli
 
    ```powershell
    setx ELEVENLABS_API_KEY "2fe2a951418acafdb30a99a3db6aa9abc56efe32cc52cead47dfc394d846f912"
+   setx ELEVENLABS_LANGUAGE "tr"
    setx GEMINI_API_KEY "AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
    ```
 
@@ -96,7 +102,7 @@ Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden geli
 
    Alternatif olarak `windows_setup.bat` betiğinden **[2] Sesli asistan (VOICE)** seçeneğini kullanabilirsiniz.
 
-Asistan açıldığında ElevenLabs üzerinden sizi sesli olarak karşılar. "Harman" diyerek uyandırabilir, ardından komutunuzu normal konuşma dilinde söyleyebilirsiniz. Gemini planlayıcısı komutları `JarvisAssistant`'a çevirir; eğer komut çalıştırılabilir değilse Harman sohbet ederek yanıt verir. "Harman çıkış" dediğinizde oturum sonlanır.
+Asistan açıldığında ElevenLabs üzerinden sizi doğal bir Türkçe sesle karşılar. "Harman" diyerek uyandırabilir, ardından komutunuzu normal konuşma dilinde söyleyebilirsiniz. Gemini planlayıcısı gerektiğinde birden fazla komutu sırayla üretip çalıştırır; Harman istediğiniz web sayfalarını açar, YouTube videolarını başlatır, dosya/klasör oluşturur veya HTML bakım sayfası hazırlayabilir. Komut üretilemediğinde sohbet ederek yanıt verir. "Harman çıkış" dediğinizde oturum sonlanır.
 
 ## Mimari Özeti
 

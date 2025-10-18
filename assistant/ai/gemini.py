@@ -101,10 +101,13 @@ class GeminiPlanner:
             "Yanıt verirken samimi ve kısa konuşmalar yap."
         )
         command_rules = (
-            "Kullanıcının isteği bir eylem gerektiriyorsa, mevcut komut kümesinden bir komutu seç. "
-            "Desteklediğin temel komutlar: "
-            "yardim, baglam, uygulama_ac <uygulama>, uygulama_kapat <süreç>, dosya_ara <aranan> [klasör], "
-            "dosya_sil <yol>, excel_yaz <dosya> <sayfa> <hücre> <değer>."
+            "Kullanıcının isteği bir eylem gerektiriyorsa, mevcut komut kümesinden uygun olanları seç. "
+            "Gerekirse birden fazla komutu sırayla çalıştır; her komutu ayrı satıra yaz. "
+            "Desteklenen komutlar: yardim, baglam, uygulama_ac <uygulama>, uygulama_kapat <süreç>, "
+            "dosya_ara <aranan> [klasör], dosya_sil <yol>, dosya_kalici_sil <yol>, klasor_olustur <yol>, "
+            "dosya_olustur <yol> [icerik], dosya_ekle <yol> <icerik>, html_bakim <klasör>, excel_yaz <dosya> <sayfa> <hücre> <değer>, "
+            "web_ac <adres>, web_ara <ifade>, web_resmi <ifade>, youtube_oynat <ifade>. "
+            "Komut yoksa doğal bir sohbet yanıtı ver."
         )
         schema = (
             "JSON çıktısı üret. Örnek:\n"

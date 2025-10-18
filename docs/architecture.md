@@ -14,9 +14,10 @@ assistant/
 │   └── gemini.py         # Gemini 2.5 Flash tabanlı planlayıcı
 ├── automation/
 │   ├── apps.py           # Windows uygulamalarını açma / kapatma
-│   ├── files.py          # Dosya arama ve silme yardımcıları
+│   ├── files.py          # Dosya arama, oluşturma ve şablon yardımcıları
 │   ├── excel.py          # openpyxl tabanlı Excel otomasyonu
-│   └── system.py         # Pano, ekran görüntüsü vb.
+│   ├── system.py         # Pano, ekran görüntüsü vb.
+│   └── web.py            # Tarayıcı açma, arama ve medya komutları
 ├── speech/
 │   └── speech.py         # pyttsx3 + ElevenLabs ses sentezi ve speech_recognition sarmalayıcıları
 ├── plugins/
@@ -30,7 +31,7 @@ assistant/
 ## Akış
 
 1. **Ses / Metin Girişi** – `SpeechRecognizer` veya CLI kullanıcıdan komut alır.
-2. **Komut Ayrıştırma** – Metin `JarvisAssistant.handle_text` tarafından ayrıştırılır.
+2. **Komut Ayrıştırma** – Metin `JarvisAssistant.handle_text` tarafından ayrıştırılır; birden fazla adım varsa satır satır çalıştırılır.
 3. **Komut Kayıtları** – `CommandRegistry`, komutu doğru işleve yönlendirir.
 4. **İcra** – İlgili modül (ör. `automation.apps`) gerçek işlemi gerçekleştirir.
 5. **Yanıt** – `AssistantResponse` nesnesi kullanıcıya dönecek mesajı içerir.
@@ -58,7 +59,7 @@ assistant/
 ## Sesli Asistan Entegrasyonu
 
 - `SpeechRecognizer.listen` metodu Google Speech API'yi kullanır; çevrimdışı alternatifler için Vosk gibi kütüphaneler entegre edilebilir.
-- `SpeechSynthesizer.speak`, çevrimdışı senaryolar için `pyttsx3`, çevrimiçi senaryolar için ise ElevenLabs TTS üzerinden çıktı üretir.
+- `SpeechSynthesizer.speak`, çevrimdışı senaryolar için `pyttsx3`, çevrimiçi senaryolar için ise otomatik Türkçe ses seçimiyle ElevenLabs TTS üzerinden çıktı üretir.
 
 ## Gelecek Çalışmalar
 

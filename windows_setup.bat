@@ -45,6 +45,9 @@ REM Varsayilan API anahtarlari - ortam degiskeninizde yoksa atanin
 if not defined ELEVENLABS_API_KEY (
     set "ELEVENLABS_API_KEY=2fe2a951418acafdb30a99a3db6aa9abc56efe32cc52cead47dfc394d846f912"
 )
+if not defined ELEVENLABS_LANGUAGE (
+    set "ELEVENLABS_LANGUAGE=tr"
+)
 if not defined GEMINI_API_KEY (
     set "GEMINI_API_KEY=AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
 )

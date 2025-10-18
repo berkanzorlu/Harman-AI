@@ -39,12 +39,14 @@ def run_voice_assistant() -> int:
     context.enable("system.apps")
     context.enable("system.files")
     context.enable("productivity.excel")
+    context.enable("internet.browser")
 
     assistant = JarvisAssistant(context=context)
     recognizer = SpeechRecognizer()
     synthesizer = SpeechSynthesizer(
         elevenlabs_api_key=os.getenv("ELEVENLABS_API_KEY"),
-        elevenlabs_voice=os.getenv("ELEVENLABS_VOICE", "Rachel"),
+        elevenlabs_voice=os.getenv("ELEVENLABS_VOICE") or None,
+        elevenlabs_language=os.getenv("ELEVENLABS_LANGUAGE", "tr"),
     )
 
     planner: GeminiPlanner | None
