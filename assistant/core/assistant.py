@@ -83,7 +83,7 @@ class JarvisAssistant:
     # Bootstrap
     # ------------------------------------------------------------------
     def _bootstrap_default_commands(self) -> None:
-        from assistant.automation import apps, excel, files, web
+        from assistant.automation import apps, excel, files, system, web
 
         def help_handler(_: CommandContext) -> str:
             lines = ["Kullanabileceğiniz komutlar:"]
@@ -179,6 +179,14 @@ class JarvisAssistant:
             directory = files.create_html_maintenance_site(target)
             return f"{directory} içinde bakım sayfası oluşturuldu."
 
+        def media_handler(ctx: CommandContext) -> str:
+            action = ctx.get("0") or "oynat_dur"
+            try:
+                system.control_media(action)
+            except RuntimeError as exc:
+                return f"Medya komutu uygulanamadı: {exc}"
+            return f"Medya komutu çalıştırıldı: {action}"
+
         def excel_write_handler(ctx: CommandContext) -> str:
             workbook = ctx.get("0")
             sheet = ctx.get("1", "Sheet1")
@@ -238,6 +246,12 @@ class JarvisAssistant:
                 Command("dosya_olustur", "Yeni bir dosya oluşturur.", file_create_handler, aliases=("touch",)),
                 Command("dosya_ekle", "Dosyanın sonuna metin ekler.", file_append_handler, aliases=("append",)),
                 Command("html_bakim", "Bakım sayfası şablonu oluşturur.", html_scaffold_handler, aliases=("maintenance_site",)),
+                Command(
+                    "medya",
+                    "Sistem medya tuşlarını tetikler.",
+                    media_handler,
+                    aliases=("medya_kontrol", "media"),
+                ),
                 Command("excel_yaz", "Excel hücresine değer yazar.", excel_write_handler, aliases=("excel_write",)),
                 Command("web_ac", "Belirtilen siteyi açar.", web_open_handler, aliases=("open_site",)),
                 Command("web_ara", "İnternette arama yapar.", web_search_handler, aliases=("search_web",)),

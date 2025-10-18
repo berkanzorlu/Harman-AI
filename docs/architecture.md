@@ -16,7 +16,7 @@ assistant/
 │   ├── apps.py           # Windows uygulamalarını açma / kapatma
 │   ├── files.py          # Dosya arama, oluşturma ve şablon yardımcıları
 │   ├── excel.py          # openpyxl tabanlı Excel otomasyonu
-│   ├── system.py         # Pano, ekran görüntüsü vb.
+│   ├── system.py         # Pano, ekran görüntüsü ve medya kısayolları
 │   └── web.py            # Tarayıcı açma, arama ve medya komutları
 ├── speech/
 │   └── speech.py         # pyttsx3 + ElevenLabs ses sentezi ve speech_recognition sarmalayıcıları

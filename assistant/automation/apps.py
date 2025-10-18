@@ -54,7 +54,13 @@ def terminate_process(identifier: str) -> bool:
     except ValueError:
         args = ["taskkill", "/IM", identifier, "/F"]
 
-    result = subprocess.run(args, capture_output=True, text=True)
+    result = subprocess.run(
+        args,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="ignore",
+    )
     return result.returncode == 0
 
 

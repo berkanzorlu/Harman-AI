@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Iterable, Optional
 
 try:  # pragma: no cover - optional dependency
     import pyttsx3
@@ -17,11 +17,9 @@ except ImportError:  # pragma: no cover - optional dependency
     sr = None  # type: ignore
 
 try:  # pragma: no cover - optional dependency
-    from elevenlabs import generate as eleven_generate, play as eleven_play, set_api_key as eleven_set_api_key
+    import pyaudio
 except ImportError:  # pragma: no cover - optional dependency
-    eleven_generate = None  # type: ignore
-    eleven_play = None  # type: ignore
-    eleven_set_api_key = None  # type: ignore
+    pyaudio = None  # type: ignore
 
 try:  # pragma: no cover - optional dependency
     import requests
@@ -67,35 +65,51 @@ class SpeechSynthesizer:
             return True
         if not self.elevenlabs_api_key:
             return False
-        if eleven_generate is None or eleven_play is None or eleven_set_api_key is None:
-            LOGGER.debug("ElevenLabs modülü yüklü değil, pyttsx3 ile devam ediliyor.")
-            return False
-        try:
-            eleven_set_api_key(self.elevenlabs_api_key)
-        except Exception as exc:  # pragma: no cover - runtime guard
-            LOGGER.warning("ElevenLabs API anahtarı yapılandırılamadı: %s", exc)
+        if requests is None:
+            LOGGER.debug("requests kütüphanesi bulunamadı, ElevenLabs devre dışı bırakıldı.")
             return False
         self._discover_elevenlabs_voice()
+        if not self._elevenlabs_voice_id and self.elevenlabs_voice:
+            candidate = self.elevenlabs_voice.strip()
+            if any(ch.isdigit() for ch in candidate) and len(candidate) >= 10:
+                self._elevenlabs_voice_id = candidate
+            else:
+                LOGGER.warning("ElevenLabs sesi doğrulanamadı: %s", self.elevenlabs_voice)
+                return False
+        if not self._elevenlabs_voice_id and not self.elevenlabs_voice:
+            LOGGER.warning("ElevenLabs için uygun bir ses bulunamadı.")
+            return False
         self._elevenlabs_ready = True
         return True
 
     def _speak_with_elevenlabs(self, text: str) -> bool:
-        if not self._elevenlabs_ready:
+        if not self._elevenlabs_ready or requests is None:
             return False
+        voice_id = self._elevenlabs_voice_id or self.elevenlabs_voice
+        if not voice_id:
+            return False
+        headers = {
+            "xi-api-key": self.elevenlabs_api_key or "",
+            "Accept": "application/octet-stream",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "text": text,
+            "model_id": self.elevenlabs_model,
+            "voice_settings": {"stability": 0.5, "similarity_boost": 0.5},
+            "output_format": "pcm_44100",
+        }
+        url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/stream"
         try:
-            voice_id = self._elevenlabs_voice_id or self.elevenlabs_voice or "filiz"
-            audio = eleven_generate(text=text, voice=voice_id, model=self.elevenlabs_model)
-            eleven_play(audio)
-            return True
+            with requests.post(url, headers=headers, json=payload, timeout=60, stream=True) as response:
+                response.raise_for_status()
+                return self._play_pcm_stream(response.iter_content(chunk_size=4096))
         except Exception as exc:  # pragma: no cover - runtime guard
-            LOGGER.warning("ElevenLabs üzerinden ses üretimi başarısız oldu: %s", exc)
+            LOGGER.warning("ElevenLabs isteği başarısız oldu: %s", exc)
             return False
 
     def _discover_elevenlabs_voice(self) -> None:
-        if self.elevenlabs_voice:
-            return
         if requests is None:
-            LOGGER.debug("requests kütüphanesi bulunamadı, varsayılan ses kullanılacak.")
             return
         try:
             response = requests.get(
@@ -110,6 +124,7 @@ class SpeechSynthesizer:
             return
 
         desired = self.elevenlabs_language.lower()
+        preferred = (self.elevenlabs_voice or "").strip().lower()
         voices = payload.get("voices", []) if isinstance(payload, dict) else []
         for voice in voices:
             languages = voice.get("languages") or voice.get("language") or []
@@ -130,16 +145,40 @@ class SpeechSynthesizer:
                 if desired in code:
                     match_found = True
                     break
-            if not match_found:
+            name = str(voice.get("name") or "")
+            voice_id = str(voice.get("voice_id") or "")
+            if preferred and preferred not in {name.lower(), voice_id.lower()}:
                 continue
-            voice_id = voice.get("voice_id") or voice.get("name")
+            if not match_found and not preferred:
+                continue
             if voice_id:
                 self._elevenlabs_voice_id = voice_id
-                self.elevenlabs_voice = voice.get("name") or voice_id
-                LOGGER.info("ElevenLabs Türkçe ses seçildi: %s", voice.get("name", voice_id))
+                self.elevenlabs_voice = name or voice_id
+                LOGGER.info("ElevenLabs Türkçe ses seçildi: %s", self.elevenlabs_voice)
                 return
 
-        LOGGER.info("Türkçe ses bulunamadı, ElevenLabs varsayılan sesi kullanılacak.")
+        if preferred:
+            LOGGER.warning("Belirtilen ElevenLabs sesi bulunamadı: %s", self.elevenlabs_voice)
+        else:
+            LOGGER.info("Türkçe ses bulunamadı, ElevenLabs varsayılan sesi kullanılacak.")
+
+    def _play_pcm_stream(self, stream: Iterable[bytes]) -> bool:
+        if pyaudio is None:
+            LOGGER.warning("PyAudio bulunamadı, ElevenLabs sesi çalınamadı.")
+            return False
+        pa = pyaudio.PyAudio()
+        try:
+            player = pa.open(format=pyaudio.paInt16, channels=1, rate=44100, output=True)
+            try:
+                for chunk in stream:
+                    if chunk:
+                        player.write(chunk)
+            finally:
+                player.stop_stream()
+                player.close()
+        finally:
+            pa.terminate()
+        return True
 
 
 @dataclass
@@ -157,7 +196,10 @@ class SpeechRecognizer:
         recognizer.pause_threshold = self.pause_threshold
         with sr.Microphone() as source:
             audio = recognizer.listen(source, timeout=timeout)
-        return recognizer.recognize_google(audio, language="tr-TR")
+        try:
+            return recognizer.recognize_google(audio, language="tr-TR")
+        except sr.UnknownValueError:
+            return ""
 
 
 __all__ = ["SpeechSynthesizer", "SpeechRecognizer", "SpeechEngineUnavailable"]

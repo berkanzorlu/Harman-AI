@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+"""System level helpers (clipboard, screenshots, media keys)."""
+
+import platform
 from pathlib import Path
 
 try:  # pragma: no cover - optional dependency
@@ -39,5 +42,36 @@ def take_screenshot(path: str) -> Path:
     return output
 
 
-__all__ = ["copy_to_clipboard", "read_clipboard", "take_screenshot"]
+def control_media(action: str) -> None:
+    """Send common media key presses (play/pause, next, etc.)."""
+
+    if platform.system() != "Windows":
+        raise RuntimeError(WINDOWS_ONLY_MESSAGE)
+    if pyautogui is None:
+        raise RuntimeError("pyautogui kütüphanesi eksik. `pip install pyautogui` komutunu çalıştırın.")
+
+    normalized = action.strip().lower().replace(" ", "_")
+    key_map = {
+        "oynat": "playpause",
+        "oynat_dur": "playpause",
+        "durdur": "playpause",
+        "durdurur": "playpause",
+        "duraklat": "playpause",
+        "sonraki": "nexttrack",
+        "ileri": "nexttrack",
+        "onceki": "prevtrack",
+        "geri": "prevtrack",
+        "sesi_artir": "volumeup",
+        "sesi_azalt": "volumedown",
+        "sessiz": "volumemute",
+    }
+
+    key = key_map.get(normalized, normalized)
+    try:
+        pyautogui.press(key)
+    except Exception as exc:  # pragma: no cover - runtime guard
+        raise RuntimeError(f"Medya tuşu gönderilemedi: {exc}") from exc
+
+
+__all__ = ["copy_to_clipboard", "read_clipboard", "take_screenshot", "control_media"]
 
