@@ -1,1 +1,152 @@
-# Harman-AI
+# Harman AI Masaüstü Asistanı
+
+Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı komutlarla yönetebilmeyi hedefleyen modüler bir yapay zeka asistanı için Python temelli bir prototip.
+
+> **Not:** Depoda bulunan kod bileşenleri mimariyi ve entegrasyon noktalarını sunar. Gerçek Windows otomasyonu ve sesli etkileşim için belirtilen üçüncü parti kütüphanelerin kurulması ve gerekli API anahtarlarının tanımlanması gerekir.
+
+## Özellikler
+
+- 🎯 **Komut Yöneticisi** – `JarvisAssistant` sınıfı, eklenebilir komutlar ile metin tabanlı etkileşim sağlar.
+- 🗂️ **Dosya Yönetimi** – Dosya arama, geri dönüşüm kutusuna taşıma, kalıcı silme ve şablon üretimi (`assistant.automation.files`).
+- 🪟 **Uygulama Kontrolü** – Windows üzerinde uygulama açma/kapatma (`assistant.automation.apps`).
+- 📊 **Excel Otomasyonu** – `openpyxl` tabanlı hücre ve tablo yazma yardımcıları (`assistant.automation.excel`).
+- 🌐 **Web Otomasyonu** – Resmi siteleri bulup açma, Google araması ve YouTube video açma (`assistant.automation.web`).
+- 🎛️ **Medya Kontrolleri** – Sistem medya tuşlarıyla şarkı oynatma/durdurma ve parça atlama (`assistant.automation.system`).
+- 🖱️ **Fare & ⌨️ Klavye Komutları** – PyAutoGUI ile fare hareketi, tıklama, kaydırma ve klavye kısayollarını sesle tetikleme (`assistant.automation.system`).
+- 🎶 **Spotify Entegrasyonu** – Masaüstü uygulamasını yerel kısayollarla açar, oynatır/durdurur, parça atlar, favori ekler ve çalan şarkıyı öğrenmeye çalışır (`assistant.automation.spotify`).
+- 🧠 **Öğrenen Hafıza** – Başarısız komutlarda otomatik keşif yapar, bulduğu yolları `~/.harman/knowledge.json` içinde saklar ve tekrarlandığında aynı çözümü uygular (`assistant.learning`).
+- 🔊 **Sesli Etkileşim Arayüzleri** – ElevenLabs Türkçe doğal ses seçimi, `pyttsx3` yedeği ve duygusal ton seçimi (`assistant.speech`).
+- 🗣️ **Duygu Odaklı Diyalog** – Gemini planlayıcısının ürettiği doğal konuşmalar ve duygusal tepkilerle sohbet hissi (`assistant.voice`).
+- 🤖 **Gemini Planlayıcısı** – Doğal dil komutlarını komut setine dönüştürmek için Google Gemini 2.5 Flash entegrasyonu (`assistant.ai`).
+- 🖼️ **OCR** ve 📄 **PDF** gibi isteğe bağlı eklentiler (`assistant.plugins`).
+- 💡 **CLI Deneyimi** – Terminal üzerinden tek komut veya etkileşimli kullanım (`python -m assistant.cli`).
+
+## Kurulum
+
+> Aşağıdaki komutları bulunduğunuz ortama göre çalıştırın. Windows'ta `source` komutu bulunmadığından, sanal ortamı etkinleştirmek için PowerShell veya Komut İstemi'ne özgü sözdizimini kullanmanız gerekir.
+
+#### Windows (PowerShell)
+
+```powershell
+python -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass  # yalnızca gerekli ise
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+#### Windows (Komut İstemi)
+
+```bat
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+> **Kolay yol:** Aynı adımları otomatikleştirmek için `windows_setup.bat` dosyasını çalıştırabilirsiniz. Betik Python'u kontrol eder,
+> sanal ortamı oluşturur/etkinleştirir, `requirements.txt`'i kurar ve ardından CLI ya da sesli asistan modunu seçmenizi ister.
+
+#### macOS / Linux (Bash)
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Tüm çekirdek ve isteğe bağlı modüller için gereken üçüncü parti kütüphaneler `requirements.txt` dosyasında listelenmiştir. `SpeechRecognition` veya `pytesseract` gibi paketlerin harici bağımlılıkları (mikrofon sürücüleri, Tesseract OCR kurulumları vb.) gerekebilir; Windows ortamınız için ilgili yükleyicileri ayrıca kurduğunuzdan emin olun.
+
+## Kullanım
+
+### Tek seferlik komut
+
+```bash
+python -m assistant.cli yardim
+```
+
+### Etkileşimli mod
+
+```bash
+python -m assistant.cli --interactive
+```
+
+Örnek komutlar:
+
+- `yardim`
+- `baglam`
+- `uygulama_ac "notepad.exe"`
+- `uygulama_kapat notepad.exe`
+- `dosya_ara rapor C:\\Users\\Public`
+- `dosya_sil C:\\Users\\Public\\rapor.xlsx`
+- `dosya_olustur C:\\projeler\\notlar.txt "Harman'dan merhaba"`
+- `html_bakim C:\\projeler\\bakim-sayfasi`
+- `excel_yaz calisma.xlsx Sheet1 A1 "Merhaba Dünya"`
+- `medya durdur`
+- `fare_hareket 500 300 0.5`
+- `fare_tikla left 2`
+- `klavye_tus ctrl c`
+- `spotify_oynat "Sezen Aksu - Gülümse"`
+- `spotify_necalıyor`
+- `web_resmi "Türkiye Jokey Kulübü resmi sitesi"`
+- `youtube_oynat "Ankara at yarışı"`
+
+`medya` komutu aşağıdaki eylemleri kabul eder: `oynat`, `durdur`, `duraklat`, `sonraki`, `onceki`, `sesi_artir`, `sesi_azalt`, `sessiz`.
+
+Spotify komutlarının etkin olması için masaüstü uygulamasının açık olması, kısayolların devre dışı bırakılmamış olması ve `pyautogui` ile `pywinauto` kütüphanelerinin yüklü bulunması gerekir.
+
+Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden gelir. Yeni bir yetenek eklemek için `Command` nesnesi oluşturup `JarvisAssistant.register` ile kaydedebilirsiniz.
+
+### Sesli asistan modu
+
+1. Çalışma oturumunuzda gerekli API anahtarlarını ortam değişkeni olarak tanımlayın:
+
+   ```powershell
+   setx ELEVENLABS_API_KEY "2fe2a951418acafdb30a99a3db6aa9abc56efe32cc52cead47dfc394d846f912"
+  rem ElevenLabs hesabınızda Türkçe etiketli bir ses yoksa doğrudan ID'yi kullanın
+  setx ELEVENLABS_VOICE_ID "21m00Tcm4TlvDq8ikWAM"
+  setx ELEVENLABS_VOICE "Belgin"
+   setx ELEVENLABS_LANGUAGE "tr"
+   setx GEMINI_API_KEY "AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
+   ```
+
+   > PowerShell yerine Komut İstemi kullanıyorsanız `set ELEVENLABS_API_KEY=...` sözdizimini tercih edin. macOS/Linux tarafında `export ELEVENLABS_API_KEY=...` şeklinde ayarlayabilirsiniz.
+> Harman önce `ELEVENLABS_VOICE_ID` ile belirtilen kimliği (varsayılanı `21m00Tcm4TlvDq8ikWAM`) kullanır, ardından hesabınızdaki "Belgin" gibi Türkçe adlarla eşleşmeye çalışır. Hesabınızdaki ses ID'sini ElevenLabs panelinden alıp bu değişkene yazmanız en güvenli yöntemdir.
+> Spotify masaüstü kontrolü API gerektirmez; uygulamanın açık olması ve kısayolların çalışması yeterlidir.
+
+2. Mikrofon ve hoparlörünüzün erişilebilir olduğundan emin olun.
+
+3. Sesli asistanı başlatın:
+
+   ```bash
+   python -m assistant.voice
+   ```
+
+   Alternatif olarak `windows_setup.bat` betiğinden **[2] Sesli asistan (VOICE)** seçeneğini kullanabilirsiniz.
+
+Asistan açıldığında ElevenLabs üzerinden sizi doğal bir Türkçe sesle karşılar. "Harman" diyerek uyandırabilir, ardından komutunuzu normal konuşma dilinde söyleyebilirsiniz. Konuşmanız uzun veya duraklamalı olsa bile Harman cümlenizi bitirmenizi bekler. Gemini planlayıcısı gerektiğinde birden fazla komutu sırayla üretip çalıştırır; Harman istediğiniz web sayfalarını açar, YouTube videolarını başlatır, dosya/klasör oluşturur, Spotify'ı yönetir, medya oynatmayı durdurup devam ettirir veya HTML bakım sayfası hazırlayabilir. Komut üretilemediğinde duygunuza göre neşeli, esprili, kararlı ya da empatik bir üslupla sohbet ederek yanıt verir. 
+
+Harman bir komutu yerine getiremediğinde (örneğin "Epic Games" uygulamasını bulamamak gibi) Windows'taki Start Menu kısayollarını ve yaygın program dizinlerini tarayarak yeni yollar keşfetmeye çalışır. Başarılı olduğunda çözümü `~/.harman/knowledge.json` dosyasına kaydeder (Windows'ta varsayılan olarak `C:\Users\<kullanıcı>\.harman\knowledge.json`); aynı komutu tekrar verdiğinizde önce bu bilgiye başvurarak zamanı boşa harcamaz. "Harman çıkış" dediğinizde oturum sonlanır.
+
+> **Sesli çıktı notu:** ElevenLabs entegrasyonu, Türkçe destekleyen bir sesi otomatik seçer ve akıcı konuşma için sesi PCM formatında yayınlar. Bunun çalışabilmesi için `PyAudio` kütüphanesinin yüklü olması ve ses aygıtlarınızın Windows tarafından tanınması gerekir. ElevenLabs yanıt veremezse sistem `pyttsx3` yedek sesine geri döner.
+
+## Mimari Özeti
+
+- `assistant/core`: Komut altyapısı, bağlam yönetimi ve ana asistan sınıfı.
+- `assistant/automation`: Dosya sistemi, uygulama kontrolü, Excel ve sistem düzeyi yardımcılar.
+- `assistant/speech`: Ses tanıma ve ses sentezi için sarmalayıcılar.
+- `assistant/ai`: Gemini tabanlı planlayıcı bileşenleri.
+- `assistant/plugins`: PDF ve OCR gibi isteğe bağlı modüller.
+- `assistant/cli.py`: Terminal tabanlı deneyim.
+- `assistant/voice.py`: Sesle tetiklenen deneyim için giriş noktası.
+
+Daha kapsamlı mimari için `docs/architecture.md` dosyasına bakabilirsiniz.
+
+## Güvenlik ve Sorumluluk Reddi
+
+- Dosya ve süreç işlemleri geri döndürülemez olabilir; üretim ortamlarında ek güvenlik kontrolleri uygulayın.
+- Sesli komutlar için kimlik doğrulama/rol temelli erişim eklenmelidir.
+- Spotify masaüstü kontrolü fiziksel cihazda gerçekleştiğinden, otomatik kısayolları denemeden önce uygulamanın ön planda olduğundan emin olun.
+
+## Katkı
+
+Yeni komutlar veya entegrasyonlar eklerken her modül için kapsamlı dokümantasyon ve gerekli bağımlılıkları README'ye eklemeyi unutmayın.
+

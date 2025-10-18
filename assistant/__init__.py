@@ -1,0 +1,34 @@
+"""Harman AI desktop assistant prototype."""
+
+from .ai import GeminiPlanner, PlannerResult, PlannerUnavailable
+from .core.assistant import JarvisAssistant, AssistantResponse, UnknownCommandError
+from .core.context import AssistantContext
+from .learning import KnowledgeStore, LearningManager
+
+
+def run_voice_assistant() -> int:
+    """Entry point for the voice interface.
+
+    Imported lazily to avoid partially initialising :mod:`assistant.voice`
+    during ``python -m assistant.voice`` which previously triggered runtime
+    warnings on Windows.
+    """
+
+    from .voice import run_voice_assistant as _run_voice_assistant
+
+    return _run_voice_assistant()
+
+
+__all__ = [
+    "JarvisAssistant",
+    "AssistantResponse",
+    "UnknownCommandError",
+    "AssistantContext",
+    "GeminiPlanner",
+    "PlannerResult",
+    "PlannerUnavailable",
+    "KnowledgeStore",
+    "LearningManager",
+    "run_voice_assistant",
+]
+
