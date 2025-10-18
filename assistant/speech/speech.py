@@ -39,10 +39,16 @@ class SpeechSynthesizer:
     rate: Optional[int] = None
     elevenlabs_api_key: Optional[str] = None
     elevenlabs_voice: Optional[str] = None
+    elevenlabs_voice_id: Optional[str] = None
     elevenlabs_language: str = "tr"
     elevenlabs_model: str = "eleven_multilingual_v2"
     _elevenlabs_ready: bool = field(default=False, init=False, repr=False)
     _elevenlabs_voice_id: Optional[str] = field(default=None, init=False, repr=False)
+    fallback_elevenlabs_voice_id: Optional[str] = field(
+        default="21m00Tcm4TlvDq8ikWAM",
+        init=False,
+        repr=False,
+    )
     _default_turkish_voice_aliases: tuple[str, ...] = field(
         default=(
             "belgin",
@@ -81,15 +87,28 @@ class SpeechSynthesizer:
             LOGGER.debug("requests kütüphanesi bulunamadı, ElevenLabs devre dışı bırakıldı.")
             return False
         voices = self._fetch_elevenlabs_voices()
-        candidate = (self.elevenlabs_voice or "").strip()
-        if candidate and not self._assign_voice(candidate, voices):
-            LOGGER.warning("Belirtilen ElevenLabs sesi bulunamadı: %s", candidate)
+        manual_candidates = [self.elevenlabs_voice_id, self.elevenlabs_voice]
+        for candidate in manual_candidates:
+            normalized = (candidate or "").strip()
+            if not normalized:
+                continue
+            if self._assign_voice(normalized, voices):
+                break
+            LOGGER.warning("Belirtilen ElevenLabs sesi bulunamadı: %s", normalized)
         if not self._elevenlabs_voice_id:
             for alias in self._default_turkish_voice_aliases:
                 if self._assign_voice(alias, voices):
                     break
         if not self._elevenlabs_voice_id:
             self._assign_voice_by_language(voices)
+        if not self._elevenlabs_voice_id and self.fallback_elevenlabs_voice_id:
+            if self._assign_voice(self.fallback_elevenlabs_voice_id, voices):
+                if not self.elevenlabs_voice:
+                    self.elevenlabs_voice = "Varsayılan ElevenLabs"
+                LOGGER.info(
+                    "ElevenLabs yedek ses ID'si kullanılacak: %s",
+                    self.fallback_elevenlabs_voice_id,
+                )
         if not self._elevenlabs_voice_id:
             LOGGER.warning("ElevenLabs için uygun bir ses bulunamadı.")
             return False

@@ -98,7 +98,9 @@ Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden geli
 
    ```powershell
    setx ELEVENLABS_API_KEY "2fe2a951418acafdb30a99a3db6aa9abc56efe32cc52cead47dfc394d846f912"
-   setx ELEVENLABS_VOICE "Belgin"
+  rem ElevenLabs hesabınızda Türkçe etiketli bir ses yoksa doğrudan ID'yi kullanın
+  setx ELEVENLABS_VOICE_ID "21m00Tcm4TlvDq8ikWAM"
+  setx ELEVENLABS_VOICE "Belgin"
    setx ELEVENLABS_LANGUAGE "tr"
    setx GEMINI_API_KEY "AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
    setx SPOTIFY_CLIENT_ID "68fbd487562e4878975474f597426dbc"
@@ -107,7 +109,7 @@ Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden geli
    ```
 
    > PowerShell yerine Komut İstemi kullanıyorsanız `set ELEVENLABS_API_KEY=...` sözdizimini tercih edin. macOS/Linux tarafında `export ELEVENLABS_API_KEY=...` şeklinde ayarlayabilirsiniz.
-   > Harman varsayılan olarak ElevenLabs'ta Türkçe "Belgin" sesini bulmaya çalışır; hesabınızda farklı bir ses kullanıyorsanız `ELEVENLABS_VOICE` değerini güncelleyebilirsiniz.
+> Harman önce `ELEVENLABS_VOICE_ID` ile belirtilen kimliği (varsayılanı `21m00Tcm4TlvDq8ikWAM`) kullanır, ardından hesabınızdaki "Belgin" gibi Türkçe adlarla eşleşmeye çalışır. Hesabınızdaki ses ID'sini ElevenLabs panelinden alıp bu değişkene yazmanız en güvenli yöntemdir.
    > Spotify entegrasyonu için örnek kimlik bilgileri yukarıda doldurulmuştur; kendi hesabınızı kullanıyorsanız değerleri güncelleyin ve ilk kullanımda tarayıcıdan oturum açın.
 
 2. Mikrofon ve hoparlörünüzün erişilebilir olduğundan emin olun.

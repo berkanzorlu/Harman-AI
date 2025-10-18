@@ -127,6 +127,7 @@ def run_voice_assistant() -> int:
     synthesizer = SpeechSynthesizer(
         elevenlabs_api_key=os.getenv("ELEVENLABS_API_KEY"),
         elevenlabs_voice=os.getenv("ELEVENLABS_VOICE") or None,
+        elevenlabs_voice_id=os.getenv("ELEVENLABS_VOICE_ID") or None,
         elevenlabs_language=os.getenv("ELEVENLABS_LANGUAGE", "tr"),
     )
 
