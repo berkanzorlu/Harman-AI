@@ -43,16 +43,18 @@ class SpeechSynthesizer:
     elevenlabs_model: str = "eleven_multilingual_v2"
     _elevenlabs_ready: bool = field(default=False, init=False, repr=False)
     _elevenlabs_voice_id: Optional[str] = field(default=None, init=False, repr=False)
-    _default_turkish_voices: tuple[str, ...] = field(
+    _default_turkish_voice_aliases: tuple[str, ...] = field(
         default=(
-            "eleven_turkish_female",
-            "eleven_turkish_male",
+            "belgin",
+            "buse",
             "melike",
             "omer",
+            "turkish",
         ),
         init=False,
         repr=False,
     )
+    _elevenlabs_catalog: list[dict] | None = field(default=None, init=False, repr=False)
 
     def speak(self, text: str) -> None:
         if not text:
@@ -78,21 +80,17 @@ class SpeechSynthesizer:
         if requests is None:
             LOGGER.debug("requests kütüphanesi bulunamadı, ElevenLabs devre dışı bırakıldı.")
             return False
-        self._discover_elevenlabs_voice()
-        if not self._elevenlabs_voice_id and self.elevenlabs_voice:
-            candidate = self.elevenlabs_voice.strip()
-            if any(ch.isdigit() for ch in candidate) and len(candidate) >= 10:
-                self._elevenlabs_voice_id = candidate
-            else:
-                LOGGER.warning("ElevenLabs sesi doğrulanamadı: %s", self.elevenlabs_voice)
-                return False
-        if not self._elevenlabs_voice_id and not self.elevenlabs_voice:
-            # ElevenLabs Türkçe sesleri için bilinen kimliklerden birini deneyin.
-            for candidate in self._default_turkish_voices:
-                if candidate:
-                    self._elevenlabs_voice_id = candidate
+        voices = self._fetch_elevenlabs_voices()
+        candidate = (self.elevenlabs_voice or "").strip()
+        if candidate and not self._assign_voice(candidate, voices):
+            LOGGER.warning("Belirtilen ElevenLabs sesi bulunamadı: %s", candidate)
+        if not self._elevenlabs_voice_id:
+            for alias in self._default_turkish_voice_aliases:
+                if self._assign_voice(alias, voices):
                     break
-        if not self._elevenlabs_voice_id and not self.elevenlabs_voice:
+        if not self._elevenlabs_voice_id:
+            self._assign_voice_by_language(voices)
+        if not self._elevenlabs_voice_id:
             LOGGER.warning("ElevenLabs için uygun bir ses bulunamadı.")
             return False
         self._elevenlabs_ready = True
@@ -124,9 +122,12 @@ class SpeechSynthesizer:
             LOGGER.warning("ElevenLabs isteği başarısız oldu: %s", exc)
             return False
 
-    def _discover_elevenlabs_voice(self) -> None:
+    def _fetch_elevenlabs_voices(self) -> list[dict]:
+        if self._elevenlabs_catalog is not None:
+            return self._elevenlabs_catalog
+        self._elevenlabs_catalog = []
         if requests is None:
-            return
+            return self._elevenlabs_catalog
         try:
             response = requests.get(
                 "https://api.elevenlabs.io/v1/voices",
@@ -135,48 +136,76 @@ class SpeechSynthesizer:
             )
             response.raise_for_status()
             payload = response.json()
+            voices = payload.get("voices", []) if isinstance(payload, dict) else []
+            if isinstance(voices, list):
+                self._elevenlabs_catalog = [voice for voice in voices if isinstance(voice, dict)]
         except Exception as exc:  # pragma: no cover - runtime guard
             LOGGER.warning("ElevenLabs sesleri alınamadı: %s", exc)
-            return
+        return self._elevenlabs_catalog
 
-        desired = self.elevenlabs_language.lower()
-        preferred = (self.elevenlabs_voice or "").strip().lower()
-        voices = payload.get("voices", []) if isinstance(payload, dict) else []
+    def _assign_voice(self, alias: str, voices: list[dict]) -> bool:
+        candidate = alias.strip()
+        if not candidate:
+            return False
+        normalized = candidate.lower()
         for voice in voices:
+            name = str(voice.get("name") or "").strip()
+            voice_id = str(voice.get("voice_id") or "").strip()
+            display = str((voice.get("labels") or {}).get("display_name") or "").strip()
+            comparisons = {name.lower(), voice_id.lower(), display.lower()}
+            if normalized in comparisons or (normalized and normalized in name.lower()):
+                chosen_id = voice_id or candidate
+                if chosen_id:
+                    self._elevenlabs_voice_id = chosen_id
+                    self.elevenlabs_voice = name or candidate
+                    LOGGER.info("ElevenLabs ses seçildi: %s (%s)", self.elevenlabs_voice, chosen_id)
+                    return True
+        if any(ch.isalnum() for ch in candidate) and len(candidate) >= 10 and " " not in candidate:
+            self._elevenlabs_voice_id = candidate
+            LOGGER.info("ElevenLabs özel ses ID'si kullanılacak: %s", candidate)
+            return True
+        return False
+
+    def _assign_voice_by_language(self, voices: list[dict]) -> None:
+        if not voices:
+            return
+        desired = self.elevenlabs_language.lower().strip()
+        tokens = {desired}
+        if desired.startswith("tr"):
+            tokens.update({"turkish", "turk"})
+        tokens = {token for token in tokens if token}
+        for voice in voices:
+            if not isinstance(voice, dict):
+                continue
+            search_space = []
             languages = voice.get("languages") or voice.get("language") or []
             if isinstance(languages, dict):
                 languages = [languages]
-            match_found = False
-            for language in languages:
-                code = ""
-                if isinstance(language, str):
-                    code = language.lower()
-                elif isinstance(language, dict):
-                    code = str(
-                        language.get("language")
-                        or language.get("language_id")
-                        or language.get("name")
-                        or ""
-                    ).lower()
-                if desired in code:
-                    match_found = True
-                    break
-            name = str(voice.get("name") or "")
-            voice_id = str(voice.get("voice_id") or "")
-            if preferred and preferred not in {name.lower(), voice_id.lower()}:
-                continue
-            if not match_found and not preferred:
-                continue
-            if voice_id:
-                self._elevenlabs_voice_id = voice_id
-                self.elevenlabs_voice = name or voice_id
-                LOGGER.info("ElevenLabs Türkçe ses seçildi: %s", self.elevenlabs_voice)
-                return
-
-        if preferred:
-            LOGGER.warning("Belirtilen ElevenLabs sesi bulunamadı: %s", self.elevenlabs_voice)
-        else:
-            LOGGER.info("Türkçe ses bulunamadı, ElevenLabs varsayılan sesi kullanılacak.")
+            if isinstance(languages, list):
+                for language in languages:
+                    if isinstance(language, str):
+                        search_space.append(language)
+                    elif isinstance(language, dict):
+                        search_space.extend(
+                            str(language.get(key) or "")
+                            for key in ("language", "language_id", "name")
+                        )
+            labels = voice.get("labels") or {}
+            if isinstance(labels, dict):
+                search_space.extend(str(value) for value in labels.values())
+            for key in ("name", "description"):
+                value = voice.get(key)
+                if isinstance(value, str):
+                    search_space.append(value)
+            combined = " ".join(search_space).lower()
+            if any(token and token in combined for token in tokens):
+                voice_id = str(voice.get("voice_id") or "").strip()
+                if voice_id:
+                    name = str(voice.get("name") or voice_id)
+                    self._elevenlabs_voice_id = voice_id
+                    self.elevenlabs_voice = name
+                    LOGGER.info("ElevenLabs dil eşleşmesiyle ses seçildi: %s (%s)", name, voice_id)
+                    return
 
     def _play_pcm_stream(self, stream: Iterable[bytes]) -> bool:
         if pyaudio is None:

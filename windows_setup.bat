@@ -45,6 +45,9 @@ REM Varsayilan API anahtarlari - ortam degiskeninizde yoksa atanin
 if not defined ELEVENLABS_API_KEY (
     set "ELEVENLABS_API_KEY=2fe2a951418acafdb30a99a3db6aa9abc56efe32cc52cead47dfc394d846f912"
 )
+if not defined ELEVENLABS_VOICE (
+    set "ELEVENLABS_VOICE=Belgin"
+)
 if not defined ELEVENLABS_LANGUAGE (
     set "ELEVENLABS_LANGUAGE=tr"
 )
@@ -52,7 +55,13 @@ if not defined GEMINI_API_KEY (
     set "GEMINI_API_KEY=AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
 )
 if not defined SPOTIFY_CLIENT_ID (
-    echo [UYARI] Spotify API bilgileri ayarlanmadı. Spotify kontrolleri icin SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET ve SPOTIFY_REDIRECT_URI degerlerini ekleyin.
+    set "SPOTIFY_CLIENT_ID=68fbd487562e4878975474f597426dbc"
+)
+if not defined SPOTIFY_CLIENT_SECRET (
+    set "SPOTIFY_CLIENT_SECRET=8fc063a95f524351be7e815108779875"
+)
+if not defined SPOTIFY_REDIRECT_URI (
+    set "SPOTIFY_REDIRECT_URI=http://localhost:8888/callback"
 )
 
 echo.
