@@ -19,21 +19,10 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 ```bash
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
-pip install -r requirements.txt  # henüz yok, aşağıdaki paketlere bakın
+pip install -r requirements.txt
 ```
 
-### Önerilen Paketler
-
-| Modül | Paket(ler) |
-|-------|-----------|
-| Uygulama kontrolü | `pywin32`, `psutil` (isteğe bağlı) |
-| Dosya silme | `Send2Trash` |
-| Excel | `openpyxl` |
-| Sesli çıktı | `pyttsx3` |
-| Ses tanıma | `SpeechRecognition`, `pyaudio` |
-| OCR | `pytesseract`, `pillow` |
-| Spotify | `spotipy` |
-| PDF | `PyPDF2` |
+Tüm çekirdek ve isteğe bağlı modüller için gereken üçüncü parti kütüphaneler `requirements.txt` dosyasında listelenmiştir. `SpeechRecognition` veya `pytesseract` gibi paketlerin harici bağımlılıkları (mikrofon sürücüleri, Tesseract OCR kurulumları vb.) gerekebilir; Windows ortamınız için ilgili yükleyicileri ayrıca kurduğunuzdan emin olun.
 
 ## Kullanım
 
