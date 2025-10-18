@@ -57,16 +57,6 @@ if not defined ELEVENLABS_LANGUAGE (
 if not defined GEMINI_API_KEY (
     set "GEMINI_API_KEY=AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
 )
-if not defined SPOTIFY_CLIENT_ID (
-    set "SPOTIFY_CLIENT_ID=68fbd487562e4878975474f597426dbc"
-)
-if not defined SPOTIFY_CLIENT_SECRET (
-    set "SPOTIFY_CLIENT_SECRET=8fc063a95f524351be7e815108779875"
-)
-if not defined SPOTIFY_REDIRECT_URI (
-    set "SPOTIFY_REDIRECT_URI=http://localhost:8888/callback"
-)
-
 echo.
 echo Harman AI hazir! Lutfen calistirmak istediginiz modu secin:
 echo    [1] Komut satiri (CLI)

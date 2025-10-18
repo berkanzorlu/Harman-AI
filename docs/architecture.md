@@ -17,12 +17,11 @@ assistant/
 │   ├── files.py          # Dosya arama, oluşturma ve şablon yardımcıları
 │   ├── excel.py          # openpyxl tabanlı Excel otomasyonu
 │   ├── system.py         # Pano, ekran görüntüsü, medya ve fare/klavye kontrolü
-│   ├── spotify.py        # Spotipy ile Spotify oynatma ve favori yönetimi
+│   ├── spotify.py        # Spotify masaüstünü yerel kısayollarla kontrol eder
 │   └── web.py            # Tarayıcı açma, arama ve medya komutları
 ├── speech/
 │   └── speech.py         # pyttsx3 + ElevenLabs ses sentezi ve speech_recognition sarmalayıcıları
 ├── plugins/
-│   ├── spotify.py        # Spotipy ile Spotify kontrolü
 │   ├── pdf.py            # PyPDF2 ile PDF okuma
 │   └── ocr.py            # pytesseract tabanlı OCR
 ├── voice.py              # Wake-word tabanlı sesli arayüz

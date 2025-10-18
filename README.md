@@ -13,11 +13,11 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🌐 **Web Otomasyonu** – Resmi siteleri bulup açma, Google araması ve YouTube video açma (`assistant.automation.web`).
 - 🎛️ **Medya Kontrolleri** – Sistem medya tuşlarıyla şarkı oynatma/durdurma ve parça atlama (`assistant.automation.system`).
 - 🖱️ **Fare & ⌨️ Klavye Komutları** – PyAutoGUI ile fare hareketi, tıklama, kaydırma ve klavye kısayollarını sesle tetikleme (`assistant.automation.system`).
-- 🎶 **Spotify Entegrasyonu** – Spotipy destekli oynat/durdur, sonraki/önceki, favori ekleme ve "ne çalıyor" sorguları (`assistant.automation.spotify`).
+- 🎶 **Spotify Entegrasyonu** – Masaüstü uygulamasını yerel kısayollarla açar, oynatır/durdurur, parça atlar, favori ekler ve çalan şarkıyı öğrenmeye çalışır (`assistant.automation.spotify`).
 - 🔊 **Sesli Etkileşim Arayüzleri** – ElevenLabs Türkçe doğal ses seçimi, `pyttsx3` yedeği ve duygusal ton seçimi (`assistant.speech`).
 - 🗣️ **Duygu Odaklı Diyalog** – Gemini planlayıcısının ürettiği doğal konuşmalar ve duygusal tepkilerle sohbet hissi (`assistant.voice`).
 - 🤖 **Gemini Planlayıcısı** – Doğal dil komutlarını komut setine dönüştürmek için Google Gemini 2.5 Flash entegrasyonu (`assistant.ai`).
-- 🎵 **Spotify**, 🖼️ **OCR**, 📄 **PDF** gibi isteğe bağlı eklentiler (`assistant.plugins`).
+- 🖼️ **OCR** ve 📄 **PDF** gibi isteğe bağlı eklentiler (`assistant.plugins`).
 - 💡 **CLI Deneyimi** – Terminal üzerinden tek komut veya etkileşimli kullanım (`python -m assistant.cli`).
 
 ## Kurulum
@@ -90,6 +90,8 @@ python -m assistant.cli --interactive
 
 `medya` komutu aşağıdaki eylemleri kabul eder: `oynat`, `durdur`, `duraklat`, `sonraki`, `onceki`, `sesi_artir`, `sesi_azalt`, `sessiz`.
 
+Spotify komutlarının etkin olması için masaüstü uygulamasının açık olması, kısayolların devre dışı bırakılmamış olması ve `pyautogui` ile `pywinauto` kütüphanelerinin yüklü bulunması gerekir.
+
 Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden gelir. Yeni bir yetenek eklemek için `Command` nesnesi oluşturup `JarvisAssistant.register` ile kaydedebilirsiniz.
 
 ### Sesli asistan modu
@@ -103,14 +105,11 @@ Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden geli
   setx ELEVENLABS_VOICE "Belgin"
    setx ELEVENLABS_LANGUAGE "tr"
    setx GEMINI_API_KEY "AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
-   setx SPOTIFY_CLIENT_ID "68fbd487562e4878975474f597426dbc"
-   setx SPOTIFY_CLIENT_SECRET "8fc063a95f524351be7e815108779875"
-   setx SPOTIFY_REDIRECT_URI "http://localhost:8888/callback"
    ```
 
    > PowerShell yerine Komut İstemi kullanıyorsanız `set ELEVENLABS_API_KEY=...` sözdizimini tercih edin. macOS/Linux tarafında `export ELEVENLABS_API_KEY=...` şeklinde ayarlayabilirsiniz.
 > Harman önce `ELEVENLABS_VOICE_ID` ile belirtilen kimliği (varsayılanı `21m00Tcm4TlvDq8ikWAM`) kullanır, ardından hesabınızdaki "Belgin" gibi Türkçe adlarla eşleşmeye çalışır. Hesabınızdaki ses ID'sini ElevenLabs panelinden alıp bu değişkene yazmanız en güvenli yöntemdir.
-   > Spotify entegrasyonu için örnek kimlik bilgileri yukarıda doldurulmuştur; kendi hesabınızı kullanıyorsanız değerleri güncelleyin ve ilk kullanımda tarayıcıdan oturum açın.
+> Spotify masaüstü kontrolü API gerektirmez; uygulamanın açık olması ve kısayolların çalışması yeterlidir.
 
 2. Mikrofon ve hoparlörünüzün erişilebilir olduğundan emin olun.
 
@@ -132,7 +131,7 @@ Asistan açıldığında ElevenLabs üzerinden sizi doğal bir Türkçe sesle ka
 - `assistant/automation`: Dosya sistemi, uygulama kontrolü, Excel ve sistem düzeyi yardımcılar.
 - `assistant/speech`: Ses tanıma ve ses sentezi için sarmalayıcılar.
 - `assistant/ai`: Gemini tabanlı planlayıcı bileşenleri.
-- `assistant/plugins`: Spotify, PDF ve OCR gibi isteğe bağlı modüller.
+- `assistant/plugins`: PDF ve OCR gibi isteğe bağlı modüller.
 - `assistant/cli.py`: Terminal tabanlı deneyim.
 - `assistant/voice.py`: Sesle tetiklenen deneyim için giriş noktası.
 
@@ -142,7 +141,7 @@ Daha kapsamlı mimari için `docs/architecture.md` dosyasına bakabilirsiniz.
 
 - Dosya ve süreç işlemleri geri döndürülemez olabilir; üretim ortamlarında ek güvenlik kontrolleri uygulayın.
 - Sesli komutlar için kimlik doğrulama/rol temelli erişim eklenmelidir.
-- Spotify ve benzeri servisler için kişisel API anahtarlarının gizli tutulması gerekir.
+- Spotify masaüstü kontrolü fiziksel cihazda gerçekleştiğinden, otomatik kısayolları denemeden önce uygulamanın ön planda olduğundan emin olun.
 
 ## Katkı
 

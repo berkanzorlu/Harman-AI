@@ -84,7 +84,6 @@ class JarvisAssistant:
     # ------------------------------------------------------------------
     def _bootstrap_default_commands(self) -> None:
         from assistant.automation import apps, excel, files, spotify, system, web
-        from assistant.automation.spotify import SpotifyConfigError
 
         def help_handler(_: CommandContext) -> str:
             lines = ["Kullanabileceğiniz komutlar:"]
@@ -260,37 +259,37 @@ class JarvisAssistant:
             query = " ".join(_collect_args(ctx)) or None
             try:
                 return spotify.play(query=query)
-            except (RuntimeError, SpotifyConfigError) as exc:
+            except RuntimeError as exc:
                 return f"Spotify oynatma başlatılamadı: {exc}"
 
         def spotify_pause_handler(_: CommandContext) -> str:
             try:
                 return spotify.pause()
-            except (RuntimeError, SpotifyConfigError) as exc:
+            except RuntimeError as exc:
                 return f"Spotify duraklatılamadı: {exc}"
 
         def spotify_next_handler(_: CommandContext) -> str:
             try:
                 return spotify.next_track()
-            except (RuntimeError, SpotifyConfigError) as exc:
+            except RuntimeError as exc:
                 return f"Sonraki şarkıya geçilemedi: {exc}"
 
         def spotify_previous_handler(_: CommandContext) -> str:
             try:
                 return spotify.previous_track()
-            except (RuntimeError, SpotifyConfigError) as exc:
+            except RuntimeError as exc:
                 return f"Önceki şarkıya dönülemedi: {exc}"
 
         def spotify_favorite_handler(_: CommandContext) -> str:
             try:
                 return spotify.add_current_track_to_favorites()
-            except (RuntimeError, SpotifyConfigError) as exc:
+            except RuntimeError as exc:
                 return f"Favoriye eklenemedi: {exc}"
 
         def spotify_now_playing_handler(_: CommandContext) -> str:
             try:
                 return spotify.what_is_playing()
-            except (RuntimeError, SpotifyConfigError) as exc:
+            except RuntimeError as exc:
                 return f"Çalan şarkı bilgisi alınamadı: {exc}"
 
         def excel_write_handler(ctx: CommandContext) -> str:
