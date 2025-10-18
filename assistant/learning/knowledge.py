@@ -7,7 +7,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Iterable, Optional
 
 
 LOGGER = logging.getLogger(__name__)
@@ -111,4 +111,22 @@ class LearningManager:
             self.remember_application(name, resolved)
             return resolved
         return None
+
+    def recall_task(self, description: str) -> Optional[list[str]]:
+        record = self.store.recall("tasks.macro", description)
+        if not record:
+            return None
+        commands = record.get("commands")
+        if isinstance(commands, list):
+            return [str(command) for command in commands if isinstance(command, str) and command.strip()]
+        return None
+
+    def remember_task(self, description: str, commands: Iterable[str], notes: str = "") -> None:
+        prepared = [str(command).strip() for command in commands if str(command).strip()]
+        if not prepared:
+            return
+        payload = {"commands": prepared}
+        if notes:
+            payload["notes"] = notes
+        self.store.remember("tasks.macro", description, payload)
 

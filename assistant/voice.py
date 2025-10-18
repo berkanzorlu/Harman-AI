@@ -9,7 +9,7 @@ import re
 import sys
 import time
 import unicodedata
-from typing import Any, Iterable, List, Sequence, Set, Tuple
+from typing import Any, Iterable, List, Optional, Sequence, Set, Tuple
 
 from assistant.ai import GeminiPlanner, PlannerResult, PlannerUnavailable
 from assistant.core.assistant import JarvisAssistant, UnknownCommandError
@@ -197,6 +197,61 @@ def _compose_reply(
     return _style_reply(base, emotion)
 
 
+def _available_commands(assistant: JarvisAssistant) -> List[str]:
+    return [command.name for command in assistant.registry.all()]
+
+
+def _run_command_sequence(assistant: JarvisAssistant, commands: Sequence[str]) -> Tuple[bool, List[str]]:
+    outputs: List[str] = []
+    success = True
+    for command_text in commands:
+        try:
+            response = assistant.handle_text(command_text)
+        except UnknownCommandError:
+            outputs.append(f"Tanımsız komut: {command_text}")
+            return False, outputs
+        outputs.append(response.text)
+        success = success and response.success
+        if not response.success:
+            break
+    return success, outputs
+
+
+def _attempt_learning(
+    user_text: str,
+    assistant: JarvisAssistant,
+    planner: GeminiPlanner | None,
+) -> Optional[Tuple[bool, str, str]]:
+    learning = getattr(assistant, "learning", None)
+    if learning is not None:
+        remembered = learning.recall_task(user_text)
+        if remembered:
+            success, outputs = _run_command_sequence(assistant, remembered)
+            if success:
+                feedback = "\n".join(outputs)
+                say = "Hatırladığım çözümü uyguladım."
+                return True, say, feedback
+
+    if planner is None:
+        return None
+
+    try:
+        learning_plan = planner.learn(user_text, _available_commands(assistant))
+    except PlannerUnavailable:
+        return None
+
+    commands = learning_plan.commands
+    if not commands:
+        return False, learning_plan.say or "Komut üretemedim.", learning_plan.notes or ""
+
+    success, outputs = _run_command_sequence(assistant, commands)
+    feedback = "\n".join(outputs)
+    if success and learning is not None:
+        learning.remember_task(user_text, commands, notes=learning_plan.notes)
+    say = learning_plan.say or ("Görev tamamlandı." if success else "Komutlar uygulanamadı.")
+    return success, say, feedback
+
+
 def run_voice_assistant() -> int:
     context = AssistantContext()
     context.enable("speech.recognition")
@@ -309,6 +364,7 @@ def run_voice_assistant() -> int:
 
         plan: PlannerResult | None = None
         command_feedback: str | None = None
+        response_success = True
 
         if planner is not None:
             try:
@@ -320,14 +376,30 @@ def run_voice_assistant() -> int:
             try:
                 response = assistant.handle_text(command_text)
                 command_feedback = response.text
+                response_success = response.success
             except UnknownCommandError:
                 command_feedback = None
+                response_success = False
         elif plan is not None and plan.command:
             try:
                 response = assistant.handle_text(plan.command)
                 command_feedback = response.text
+                response_success = response.success
             except UnknownCommandError:
                 command_feedback = None
+                response_success = False
+
+        if command_feedback is None or not response_success:
+            learning_result = _attempt_learning(command_text, assistant, planner)
+            if learning_result is not None:
+                learned_success, learned_say, learned_feedback = learning_result
+                if learned_feedback:
+                    command_feedback = (
+                        f"{command_feedback}\n{learned_feedback}" if command_feedback else learned_feedback
+                    )
+                if learned_say:
+                    plan = PlannerResult(say=learned_say, command=(plan.command if plan else None))
+                response_success = learned_success
 
         if command_feedback is None and (plan is None or not plan.say):
             command_feedback = _smalltalk_reply(command_text)

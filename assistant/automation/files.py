@@ -6,7 +6,7 @@ import os
 import re
 import unicodedata
 from pathlib import Path
-from typing import List, Optional
+from typing import Iterable, List, Optional
 
 try:
     from send2trash import send2trash
@@ -58,8 +58,24 @@ def permanent_delete(path: str) -> None:
 def _user_home() -> Path:
     profile = os.environ.get("USERPROFILE")
     if profile:
-        return Path(profile)
-    return Path.home()
+        expanded = os.path.expandvars(profile)
+        candidate = Path(expanded)
+        if candidate.name.lower() == "desktop":
+            candidate = candidate.parent
+        return candidate
+
+    drive = os.environ.get("HOMEDRIVE")
+    path = os.environ.get("HOMEPATH")
+    if drive and path:
+        candidate = Path(os.path.join(drive, path))
+        if candidate.name.lower() == "desktop":
+            candidate = candidate.parent
+        return candidate
+
+    home = Path.home()
+    if home.name.lower() == "desktop":
+        return home.parent
+    return home
 
 
 def _desktop_path() -> Path:
@@ -67,12 +83,47 @@ def _desktop_path() -> Path:
     return _user_home() / "Desktop"
 
 
+def _documents_path() -> Path:
+    return _user_home() / "Documents"
+
+
 _SPECIAL_LOCATION_PATTERNS: list[tuple[re.Pattern[str], Path]] = [
     (
         re.compile(r"^(masaüst[üu]|masaustu|desktop)(?P<suffix>.*)$", re.IGNORECASE),
         _desktop_path(),
     ),
+    (
+        re.compile(r"^(belgeler|documents?)(?P<suffix>.*)$", re.IGNORECASE),
+        _documents_path(),
+    ),
 ]
+
+
+_FILLER_TOKENS = {
+    "bir",
+    "yeni",
+    "dosya",
+    "dosyası",
+    "dosyasını",
+    "dosyayi",
+    "dosyayı",
+    "klasor",
+    "klasörü",
+    "klasoru",
+    "klasörünü",
+    "klasorunu",
+    "oluştur",
+    "olustur",
+    "oluşturur",
+    "olusturur",
+    "oluşturmak",
+    "olusturmak",
+    "aç",
+    "ac",
+    "hazırla",
+    "ekle",
+    "lütfen",
+}
 
 
 def _clean_suffix(text: str) -> str:
@@ -85,6 +136,27 @@ def _clean_suffix(text: str) -> str:
             cleaned = cleaned[len(suffix) :].lstrip("\\/ ,.-_")
             break
     return cleaned.lstrip("\\/ ,.-_")
+
+
+def _tokenise_path_suffix(text: str) -> Iterable[str]:
+    if not text:
+        return []
+    normalised = text.replace("\\", "/")
+    segments: list[str] = []
+    for raw_segment in normalised.split("/"):
+        raw_segment = raw_segment.strip()
+        if not raw_segment:
+            continue
+        words = []
+        for token in raw_segment.split():
+            bare = unicodedata.normalize("NFKD", token).casefold()
+            bare = re.sub(r"[^0-9a-zçğıöşü]", "", bare)
+            if bare in _FILLER_TOKENS:
+                continue
+            words.append(token.strip())
+        if words:
+            segments.append(" ".join(words))
+    return segments
 
 
 def resolve_path(path: str) -> Path:
@@ -101,7 +173,13 @@ def resolve_path(path: str) -> Path:
             continue
         remainder = _clean_suffix(match.group("suffix") or "")
         if remainder:
-            return (base / remainder).expanduser().resolve()
+            components = list(_tokenise_path_suffix(remainder))
+            if not components:
+                return base.expanduser().resolve()
+            candidate = base
+            for component in components:
+                candidate = candidate / component
+            return candidate.expanduser().resolve()
         return base.expanduser().resolve()
 
     candidate = Path(expanded).expanduser()

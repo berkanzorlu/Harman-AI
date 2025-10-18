@@ -5,6 +5,7 @@ from __future__ import annotations
 """System level helpers (clipboard, screenshots, medya ve giriş kontrolleri)."""
 
 import platform
+import subprocess
 from pathlib import Path
 
 try:  # pragma: no cover - optional dependency
@@ -30,6 +31,7 @@ except ImportError:  # pragma: no cover - optional dependency
 
 
 WINDOWS_ONLY_MESSAGE = "Bu özellik yalnızca Windows üzerinde kullanılabilir."
+_CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def copy_to_clipboard(text: str) -> None:
@@ -134,6 +136,52 @@ def adjust_system_volume(delta: float) -> float:
     return set_system_volume(current + float(delta))
 
 
+def schedule_restart(delay_seconds: int) -> None:
+    if platform.system() != "Windows":
+        raise RuntimeError(WINDOWS_ONLY_MESSAGE)
+    seconds = max(0, int(delay_seconds))
+    try:
+        subprocess.run(
+            ["shutdown", "/r", "/t", str(seconds)],
+            check=True,
+            creationflags=_CREATE_NO_WINDOW,
+        )
+    except FileNotFoundError as exc:  # pragma: no cover - Windows specific
+        raise RuntimeError("shutdown komutu bulunamadı.") from exc
+    except subprocess.CalledProcessError as exc:  # pragma: no cover - runtime guard
+        raise RuntimeError(f"Yeniden başlatma komutu çalıştırılamadı: {exc}") from exc
+
+
+def run_powershell(command: str, wait: bool = True) -> str:
+    if platform.system() != "Windows":
+        raise RuntimeError(WINDOWS_ONLY_MESSAGE)
+    command = command.strip()
+    if not command:
+        raise RuntimeError("Çalıştırılacak PowerShell komutu boş olamaz.")
+    args = [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        command,
+    ]
+    if wait:
+        completed = subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            creationflags=_CREATE_NO_WINDOW,
+        )
+        if completed.returncode != 0:
+            stderr = (completed.stderr or completed.stdout or "").strip()
+            raise RuntimeError(f"PowerShell komutu hata döndürdü ({completed.returncode}): {stderr}")
+        output = (completed.stdout or completed.stderr or "").strip()
+        return output
+    subprocess.Popen(args, creationflags=_CREATE_NO_WINDOW)
+    return "Komut arka planda çalıştırıldı."
+
+
 def move_mouse(x: float, y: float, duration: float = 0.0) -> None:
     if pyautogui is None:
         raise RuntimeError("pyautogui kütüphanesi eksik. `pip install pyautogui` komutunu çalıştırın.")
@@ -186,5 +234,7 @@ __all__ = [
     "get_system_volume",
     "set_system_volume",
     "adjust_system_volume",
+    "schedule_restart",
+    "run_powershell",
 ]
 

@@ -95,7 +95,9 @@ class SpeechSynthesizer:
             LOGGER.debug("requests kütüphanesi bulunamadı, ElevenLabs devre dışı bırakıldı.")
             return False
         voices = self._fetch_elevenlabs_voices()
-        manual_candidates = [self.elevenlabs_voice_id, self.elevenlabs_voice]
+        manual_candidates = [self.elevenlabs_voice_id]
+        if self.elevenlabs_voice:
+            manual_candidates.append(self.elevenlabs_voice)
         for candidate in manual_candidates:
             normalized = (candidate or "").strip()
             if not normalized:
@@ -117,6 +119,15 @@ class SpeechSynthesizer:
                     "ElevenLabs yedek ses ID'si kullanılacak: %s",
                     self.fallback_elevenlabs_voice_id,
                 )
+            else:
+                # Son çare olarak doğrulama yapamıyor olsak da fallback ID'yi doğrudan kullan.
+                self._elevenlabs_voice_id = self.fallback_elevenlabs_voice_id
+                if not self.elevenlabs_voice:
+                    self.elevenlabs_voice = "Varsayılan ElevenLabs"
+                LOGGER.info(
+                    "ElevenLabs için doğrudan yedek ses ID'si kullanılacak: %s",
+                    self.fallback_elevenlabs_voice_id,
+                )
         if not self._elevenlabs_voice_id:
             LOGGER.warning("ElevenLabs için uygun bir ses bulunamadı.")
             return False
@@ -126,7 +137,7 @@ class SpeechSynthesizer:
     def _speak_with_elevenlabs(self, text: str) -> bool:
         if not self._elevenlabs_ready or requests is None:
             return False
-        voice_id = self._elevenlabs_voice_id or self.elevenlabs_voice
+        voice_id = self._elevenlabs_voice_id
         if not voice_id:
             return False
         headers = {

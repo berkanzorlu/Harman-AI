@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 try:  # pragma: no cover - optional dependency
     import google.generativeai as genai
@@ -26,6 +26,15 @@ class PlannerResult:
 
     say: str
     command: Optional[str] = None
+
+
+@dataclass
+class LearningPlan:
+    """Represents a set of commands Gemini suggests for a new task."""
+
+    say: str
+    commands: List[str]
+    notes: str = ""
 
 
 class GeminiPlanner:
@@ -83,6 +92,40 @@ class GeminiPlanner:
         self._remember(user_input, say)
         return PlannerResult(say=say or "Hazırım.", command=command)
 
+    def learn(self, user_input: str, available_commands: Sequence[str]) -> LearningPlan:
+        if not self._model:
+            raise PlannerUnavailable("Gemini planlayıcısı etkin değil.")
+        prompt = self._build_learning_prompt(user_input, available_commands)
+        try:
+            response = self._model.generate_content(
+                [
+                    {
+                        "role": "user",
+                        "parts": [prompt],
+                    }
+                ],
+                generation_config={"response_mime_type": "application/json"},
+            )
+        except Exception as exc:  # pragma: no cover - runtime guard
+            raise PlannerUnavailable(f"Gemini isteği başarısız oldu: {exc}") from exc
+
+        raw_text = getattr(response, "text", None) or ""
+        try:
+            payload = json.loads(raw_text)
+        except json.JSONDecodeError:
+            LOGGER.warning("Gemini öğrenme çıktısı JSON formatında değil: %s", raw_text)
+            payload = {}
+
+        say = str(payload.get("say") or "Yeni komutu öğrendim.")
+        commands_payload = payload.get("commands")
+        commands: List[str] = []
+        if isinstance(commands_payload, list):
+            for entry in commands_payload:
+                if isinstance(entry, str) and entry.strip():
+                    commands.append(entry.strip())
+        notes = str(payload.get("notes") or "")
+        return LearningPlan(say=say, commands=commands, notes=notes)
+
     # ------------------------------------------------------------------
     def _remember(self, user_text: str, assistant_text: str) -> None:
         self._history.append((user_text, assistant_text))
@@ -107,6 +150,7 @@ class GeminiPlanner:
             "dosya_ara <aranan> [klasör], dosya_sil <yol>, dosya_kalici_sil <yol>, klasor_olustur <yol>, "
             "dosya_olustur <yol> [icerik], dosya_ekle <yol> <icerik>, html_bakim <klasör>, medya <aksiyon>, "
             "ses_ayarla <yuzde>, ses_artir [miktar], ses_azalt [miktar], ses_durum, "
+            "sistem_yeniden_baslat [saniye], powershell <komut> [wait=evet/hayir], "
             "fare_hareket <x> <y> [süre], fare_tikla [buton] [adet] [aralık], fare_scroll <miktar>, "
             "klavye_yaz <metin>, klavye_tus <tuş...>, excel_yaz <dosya> <sayfa> <hücre> <değer>, "
             "web_ac <adres>, web_ara <ifade>, web_resmi <ifade>, youtube_oynat <ifade>, "
@@ -129,6 +173,29 @@ class GeminiPlanner:
             f"{schema}"
         )
 
+    def _build_learning_prompt(self, user_input: str, available_commands: Sequence[str]) -> str:
+        commands = ", ".join(sorted({command.strip() for command in available_commands if command.strip()}))
+        helper_text = (
+            "Aşağıdaki komutları kullanarak Windows'ta eylemler gerçekleştirebilirsin. "
+            "Gerekiyorsa birden fazla komutu sıralı olarak üret. "
+            "Her komutu mevcut listeden seç veya powershell komutu üretmek için `powershell <komut>` yaz."
+        )
+        schema = (
+            "JSON formatında çıktı ver. Örnek:\n"
+            "{\n"
+            "  \"say\": \"Kullanıcıya söylenecek cümle\",\n"
+            "  \"commands\": [\"komut argüman\", ...],\n"
+            "  \"notes\": \"isteğe bağlı açıklama\"\n"
+            "}"
+        )
+        return (
+            f"{helper_text}\n"
+            f"Kullanıcı isteği: {user_input}\n"
+            f"Kullanılabilir komutlar: {commands}\n"
+            f"Komutlar listede yoksa powershell komutu üretmeye çalış.\n"
+            f"{schema}"
+        )
 
-__all__ = ["GeminiPlanner", "PlannerResult", "PlannerUnavailable"]
+
+__all__ = ["GeminiPlanner", "PlannerResult", "LearningPlan", "PlannerUnavailable"]
 

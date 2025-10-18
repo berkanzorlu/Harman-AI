@@ -236,6 +236,34 @@ class JarvisAssistant:
                 return f"Medya komutu uygulanamadı: {exc}"
             return f"Medya komutu çalıştırıldı: {action}"
 
+        def restart_handler(ctx: CommandContext) -> str:
+            delay_text = ctx.get("0") or "0"
+            try:
+                seconds = int(float(delay_text))
+            except ValueError:
+                return "Yeniden başlatma süresi saniye olarak girilmelidir."
+            try:
+                system.schedule_restart(seconds)
+            except RuntimeError as exc:
+                raise CommandFailed(f"Yeniden başlatma planlanamadı: {exc}")
+            if seconds <= 0:
+                return "Bilgisayar hemen yeniden başlatılıyor."
+            return f"Bilgisayar {seconds} saniye sonra yeniden başlatılacak."
+
+        def powershell_handler(ctx: CommandContext) -> str:
+            command = " ".join(_collect_args(ctx))
+            if not command:
+                return "Çalıştırmak istediğiniz PowerShell komutunu yazmalısınız."
+            wait_flag = ctx.get("wait")
+            wait = True
+            if wait_flag is not None:
+                wait = wait_flag.lower() not in {"false", "0", "hayır", "hayir", "h", "no"}
+            try:
+                output = system.run_powershell(command, wait=wait)
+            except RuntimeError as exc:
+                raise CommandFailed(f"PowerShell komutu çalıştırılamadı: {exc}")
+            return output or "PowerShell komutu başarıyla tamamlandı."
+
         def volume_set_handler(ctx: CommandContext) -> str:
             value_text = ctx.get("0")
             if value_text is None:
@@ -440,6 +468,13 @@ class JarvisAssistant:
                     media_handler,
                     aliases=("medya_kontrol", "media"),
                 ),
+                Command(
+                    "sistem_yeniden_baslat",
+                    "Bilgisayarı belirli saniye sonra yeniden başlatır.",
+                    restart_handler,
+                    aliases=("yeniden_baslat", "restart"),
+                ),
+                Command("powershell", "PowerShell komutları çalıştırır.", powershell_handler, aliases=("ps",)),
                 Command("ses_ayarla", "Sistem sesini yüzdelik ayarlar.", volume_set_handler, aliases=("volume_set",)),
                 Command(
                     "ses_artir",
