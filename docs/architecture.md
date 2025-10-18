@@ -1,0 +1,78 @@
+# Harman AI Mimarisi
+
+Bu belge, Windows üzerinde tam kontrol sağlamayı hedefleyen Harman AI masaüstü asistanının modüler mimarisini özetler.
+
+## Genel Bakış
+
+```
+assistant/
+├── core/
+│   ├── assistant.py      # Komut kayıt ve yürütme altyapısı
+│   ├── command.py        # Komut soyutlaması ve bağlam nesneleri
+│   └── context.py        # Yetenek bayrakları ve kullanıcı bilgileri
+├── ai/
+│   └── gemini.py         # Gemini 2.5 Flash tabanlı planlayıcı
+├── automation/
+│   ├── apps.py           # Windows uygulamalarını açma / kapatma
+│   ├── files.py          # Dosya arama, masaüstü/belgeler kısayollarını çözme ve şablon yardımcıları
+│   ├── excel.py          # openpyxl tabanlı Excel otomasyonu
+│   ├── system.py         # Pano, ekran görüntüsü, medya, ses, yeniden başlatma ve PowerShell kontrolü
+│   ├── spotify.py        # Spotify masaüstünü yerel kısayollarla kontrol eder
+│   └── web.py            # Tarayıcı açma, arama ve medya komutları
+├── learning/
+│   └── knowledge.py      # Kalıcı bilgi deposu ve öğrenme yöneticisi
+├── speech/
+│   └── speech.py         # pyttsx3 + ElevenLabs ses sentezi ve speech_recognition sarmalayıcıları
+├── plugins/
+│   ├── pdf.py            # PyPDF2 ile PDF okuma
+│   └── ocr.py            # pytesseract tabanlı OCR
+├── voice.py              # Wake-word tabanlı sesli arayüz
+└── cli.py                # Terminal arabirimi
+```
+
+## Akış
+
+1. **Ses / Metin Girişi** – `SpeechRecognizer` veya CLI kullanıcıdan komut alır.
+2. **Komut Ayrıştırma** – Metin `JarvisAssistant.handle_text` tarafından ayrıştırılır; birden fazla adım varsa satır satır çalıştırılır.
+3. **Komut Kayıtları** – `CommandRegistry`, komutu doğru işleve yönlendirir.
+4. **İcra** – İlgili modül (ör. `automation.apps`) gerçek işlemi gerçekleştirir.
+5. **Yanıt** – `AssistantResponse` nesnesi kullanıcıya dönecek mesajı ve başarı bilgisini (`success`) içerir.
+
+## Yetenek Yönetimi
+
+`AssistantContext` sınıfı, hangi modüllerin etkin olduğunu belirleyen bayraklar içerir. Üretim ortamında:
+
+- Donanım desteklenmiyorsa (örn. mikrofon yoksa) ilgili bayraklar kapatılabilir.
+- Her komut, kritik işlemlerden önce `context.is_enabled(...)` kontrolü yapacak şekilde genişletilebilir.
+
+## Güvenlik Katmanları
+
+- **İzin Yönetimi:** Komutlar çalıştırılmadan önce kullanıcı rolü/kimliği doğrulanmalıdır.
+- **İşlem Günlüğü:** Tüm kritik işlemler kalıcı bir log dosyasına yazılmalıdır.
+- **Geri Alma:** Dosya silme gibi işlemler için `send2trash` kullanılarak güvenli silme varsayılan hale getirilmiştir.
+
+## Genişletme Rehberi
+
+1. `Command` nesnesi oluşturun.
+2. Gerekirse yeni bir modül ekleyin (örn. `assistant/automation/outlook.py`).
+3. `JarvisAssistant._bootstrap_default_commands` içerisine veya ayrı bir bootstrap fonksiyonuna kaydedin.
+4. CLI veya sesli katmanda yeni komutu belgelendirin.
+
+## Sesli Asistan Entegrasyonu
+
+- `SpeechRecognizer.listen` metodu Google Speech API'yi kullanır; ortam gürültüsüne uyum sağlamak için dinamik eşik ayarı, daha uzun bekleme süresi ve alternatif sonuç kontrolü ile Türkçe kelimelerin kaçırılması azaltılır.
+- `SpeechSynthesizer.speak`, çevrimdışı senaryolar için `pyttsx3`, çevrimiçi senaryolar için ise otomatik Türkçe ses seçimiyle ElevenLabs TTS üzerinden çıktı üretir. Ses kimliği 404 döndürürse katalogdan başka seçenekler denenir ve gerekirse varsayılan `21m00Tcm4TlvDq8ikWAM` kimliğine geri dönülür.
+- Wake-word işleyici, kullanıcı duygusuna göre neşeli/esprili/kararlı yanıtlar oluşturur, tercih ettiğiniz yeni uyandırma kelimelerini kalıcı olarak saklar ve kısa süreli sohbet modunda yeniden seslenmenizi beklemeden sizi dinlemeye devam eder.
+
+## Öğrenme Döngüsü
+
+- `KnowledgeStore`, `~/.harman/knowledge.json` dosyasında komutlara dair çözümleri, öğrenilmiş makroları ve kullanıcı tercihlerini (ör. özel uyandırma kelimeleri) saklar.
+- `LearningManager`, komut çalışmadan önce daha önce bulunan yolları dener; başarısızlık durumunda `automation.apps.find_application_candidates` fonksiyonu ile Start Menu ve Program Files dizinlerini tarar ve Gemini planlayıcısını kullanarak yeni komut dizileri veya `powershell` talimatları üretir.
+- Yeni bir çözüm bulunduğunda, tekrar kullanabilmek için depoya kaydedilir ve kullanıcıya öğrenildiği bildirilir.
+
+## Gelecek Çalışmalar
+
+- 🎯 Doğal dil anlayışı için yerel LLM entegrasyonu.
+- 🛡️ Komut yetkilendirme katmanı ve audit logları.
+- 🌐 Uzak erişim (ör. WebSocket tabanlı mobil istemci).
+
