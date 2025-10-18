@@ -6,7 +6,7 @@ import contextlib
 import logging
 import re
 from dataclasses import dataclass, field
-from typing import Iterable, Optional
+from typing import Iterable, Iterator, Optional
 
 try:  # pragma: no cover - optional dependency
     import pyttsx3
@@ -36,6 +36,11 @@ except ImportError:  # pragma: no cover - optional dependency
 
 
 LOGGER = logging.getLogger(__name__)
+
+
+def _prepend_chunk(first: bytes, iterator: Iterator[bytes]) -> Iterator[bytes]:
+    yield first
+    yield from iterator
 
 class SpeechEngineUnavailable(RuntimeError):
     """Raised when the required speech library is not installed."""
@@ -162,8 +167,34 @@ class SpeechSynthesizer:
                     if self._ensure_elevenlabs() and (self._elevenlabs_voice_id or "").lower() != str(voice_id).lower():
                         return self._speak_with_elevenlabs(text)
                     return False
+                content_type = (response.headers.get("Content-Type") or "").lower()
+                if "json" in content_type or "text" in content_type:
+                    try:
+                        detail = response.json()
+                    except ValueError:
+                        detail = response.text
+                    LOGGER.warning("ElevenLabs ses isteği ses yerine metin döndürdü: %s", detail)
+                    return False
                 response.raise_for_status()
-                return self._play_pcm_stream(response.iter_content(chunk_size=4096))
+                iterator = response.iter_content(chunk_size=4096)
+                first_chunk: Optional[bytes] = None
+                for chunk in iterator:
+                    if not chunk:
+                        continue
+                    first_chunk = chunk
+                    break
+                if first_chunk is None:
+                    LOGGER.warning("ElevenLabs akışında veri bulunamadı.")
+                    return False
+                if self._looks_like_text(first_chunk):
+                    remainder = first_chunk + b"".join(iterator)
+                    try:
+                        detail = remainder.decode("utf-8", errors="ignore")
+                    except Exception:  # pragma: no cover - defensive
+                        detail = str(remainder[:200])
+                    LOGGER.warning("ElevenLabs akışı ses yerine metin döndürdü: %s", detail)
+                    return False
+                return self._play_pcm_stream(_prepend_chunk(first_chunk, iterator))
         except Exception as exc:  # pragma: no cover - runtime guard
             status = getattr(getattr(exc, "response", None), "status_code", None)
             if status == 404:
@@ -172,6 +203,14 @@ class SpeechSynthesizer:
                 self._elevenlabs_ready = False
             LOGGER.warning("ElevenLabs isteği başarısız oldu: %s", exc)
             return False
+
+    def _looks_like_text(self, chunk: bytes) -> bool:
+        if not chunk:
+            return False
+        sample = chunk[:128]
+        text_chars = sum(32 <= byte <= 126 or byte in (9, 10, 13) for byte in sample)
+        ratio = text_chars / max(1, len(sample))
+        return ratio > 0.85
 
     def _fetch_elevenlabs_voices(self) -> list[dict]:
         if self._elevenlabs_catalog is not None:

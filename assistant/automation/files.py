@@ -76,6 +76,71 @@ def _strip_concatenated_suffix(candidate: Path) -> Path:
     return candidate
 
 
+_KNOWN_FOLDER_SUFFIXES = {
+    "desktop": "Desktop",
+    "documents": "Documents",
+    "belgeler": "Belgeler",
+    "downloads": "Downloads",
+}
+
+
+def _split_known_folder_segment(segment: str) -> Optional[list[str]]:
+    if not segment:
+        return None
+    normalised = unicodedata.normalize("NFKD", segment)
+    lowered = normalised.casefold()
+    for suffix, replacement in _KNOWN_FOLDER_SUFFIXES.items():
+        index = lowered.find(suffix)
+        if index == -1:
+            continue
+        prefix = segment[:index].rstrip(" -_\\/")
+        suffix_end = index + len(suffix)
+        remainder = segment[suffix_end:].lstrip(" -_\\/")
+        parts: list[str] = []
+        if prefix:
+            parts.append(prefix)
+        parts.append(replacement)
+        if remainder:
+            parts.append(remainder)
+        return parts
+    return None
+
+
+def _repair_concatenated_parts(candidate: Path) -> Path:
+    text = str(candidate)
+    if not text:
+        return candidate
+    raw_segments = re.split(r"[\\/]", text)
+    if len(raw_segments) <= 1:
+        split_segments = _split_known_folder_segment(text)
+        if not split_segments:
+            return candidate
+        sep = "\\" if "\\" in text else "/"
+        rebuilt_text = sep.join(split_segments)
+        return Path(rebuilt_text)
+
+    sep = "\\" if "\\" in text else "/"
+    drive = ""
+    if raw_segments and raw_segments[0].endswith(":"):
+        drive = raw_segments.pop(0)
+    segments: list[str] = []
+    for part in raw_segments:
+        if part == "":
+            continue
+        split_part = _split_known_folder_segment(part)
+        if split_part:
+            segments.extend(split_part)
+        else:
+            segments.append(part)
+    if drive:
+        rebuilt_text = drive + sep + sep.join(segments)
+    else:
+        rebuilt_text = sep.join(segments)
+        if text.startswith("\\\\") or text.startswith("//"):
+            rebuilt_text = sep * 2 + rebuilt_text
+    return Path(rebuilt_text)
+
+
 def _user_home() -> Path:
     profile = os.environ.get("USERPROFILE")
     if profile:
@@ -84,6 +149,7 @@ def _user_home() -> Path:
         if candidate.name.lower() == "desktop":
             candidate = candidate.parent
         candidate = _strip_concatenated_suffix(candidate)
+        candidate = _repair_concatenated_parts(candidate)
         if candidate.exists():
             return candidate
 
@@ -94,13 +160,14 @@ def _user_home() -> Path:
         if candidate.name.lower() == "desktop":
             candidate = candidate.parent
         candidate = _strip_concatenated_suffix(candidate)
+        candidate = _repair_concatenated_parts(candidate)
         if candidate.exists():
             return candidate
 
     home = Path.home()
     if home.name.lower() == "desktop":
         home = home.parent
-    return _strip_concatenated_suffix(home)
+    return _repair_concatenated_parts(_strip_concatenated_suffix(home))
 
 
 def _known_folder(guid: str, fallback: Path) -> Path:
@@ -256,9 +323,11 @@ def resolve_path(path: str) -> Path:
 
     candidate = Path(expanded).expanduser()
     candidate = _strip_concatenated_suffix(candidate)
+    candidate = _repair_concatenated_parts(candidate)
     if not candidate.is_absolute():
         candidate = _user_home() / candidate
     candidate = _strip_concatenated_suffix(candidate)
+    candidate = _repair_concatenated_parts(candidate)
     try:
         return candidate.resolve()
     except FileNotFoundError:  # pragma: no cover - path may not exist yet
