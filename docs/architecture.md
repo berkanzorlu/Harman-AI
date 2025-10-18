@@ -10,17 +10,20 @@ assistant/
 │   ├── assistant.py      # Komut kayıt ve yürütme altyapısı
 │   ├── command.py        # Komut soyutlaması ve bağlam nesneleri
 │   └── context.py        # Yetenek bayrakları ve kullanıcı bilgileri
+├── ai/
+│   └── gemini.py         # Gemini 2.5 Flash tabanlı planlayıcı
 ├── automation/
 │   ├── apps.py           # Windows uygulamalarını açma / kapatma
 │   ├── files.py          # Dosya arama ve silme yardımcıları
 │   ├── excel.py          # openpyxl tabanlı Excel otomasyonu
 │   └── system.py         # Pano, ekran görüntüsü vb.
 ├── speech/
-│   └── speech.py         # Sesli giriş/çıkış sarmalayıcıları
+│   └── speech.py         # pyttsx3 + ElevenLabs ses sentezi ve speech_recognition sarmalayıcıları
 ├── plugins/
 │   ├── spotify.py        # Spotipy ile Spotify kontrolü
 │   ├── pdf.py            # PyPDF2 ile PDF okuma
 │   └── ocr.py            # pytesseract tabanlı OCR
+├── voice.py              # Wake-word tabanlı sesli arayüz
 └── cli.py                # Terminal arabirimi
 ```
 
@@ -55,7 +58,7 @@ assistant/
 ## Sesli Asistan Entegrasyonu
 
 - `SpeechRecognizer.listen` metodu Google Speech API'yi kullanır; çevrimdışı alternatifler için Vosk gibi kütüphaneler entegre edilebilir.
-- `SpeechSynthesizer.speak`, `pyttsx3` üzerinden çevrimdışı Türkçe ses desteği sağlar; ElevenLabs gibi bulut servisleri ek API çağrılarıyla entegre edilebilir.
+- `SpeechSynthesizer.speak`, çevrimdışı senaryolar için `pyttsx3`, çevrimiçi senaryolar için ise ElevenLabs TTS üzerinden çıktı üretir.
 
 ## Gelecek Çalışmalar
 

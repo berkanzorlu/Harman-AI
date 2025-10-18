@@ -10,7 +10,8 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🗂️ **Dosya Yönetimi** – Dosya arama, geri dönüşüm kutusuna taşıma veya kalıcı silme fonksiyonları (`assistant.automation.files`).
 - 🪟 **Uygulama Kontrolü** – Windows üzerinde uygulama açma/kapatma (`assistant.automation.apps`).
 - 📊 **Excel Otomasyonu** – `openpyxl` tabanlı hücre ve tablo yazma yardımcıları (`assistant.automation.excel`).
-- 🔊 **Sesli Etkileşim Arayüzleri** – `pyttsx3` ve `speech_recognition` için sarmalayıcılar (`assistant.speech.speech`).
+- 🔊 **Sesli Etkileşim Arayüzleri** – `pyttsx3`, ElevenLabs ve `speech_recognition` için sarmalayıcılar (`assistant.speech`).
+- 🤖 **Gemini Planlayıcısı** – Doğal dil komutlarını komut setine dönüştürmek için Google Gemini 2.5 Flash entegrasyonu (`assistant.ai`).
 - 🎵 **Spotify**, 🖼️ **OCR**, 📄 **PDF** gibi isteğe bağlı eklentiler (`assistant.plugins`).
 - 💡 **CLI Deneyimi** – Terminal üzerinden tek komut veya etkileşimli kullanım (`python -m assistant.cli`).
 
@@ -71,13 +72,36 @@ python -m assistant.cli --interactive
 
 Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden gelir. Yeni bir yetenek eklemek için `Command` nesnesi oluşturup `JarvisAssistant.register` ile kaydedebilirsiniz.
 
+### Sesli asistan modu
+
+1. Çalışma oturumunuzda gerekli API anahtarlarını ortam değişkeni olarak tanımlayın:
+
+   ```powershell
+   setx ELEVENLABS_API_KEY "2fe2a951418acafdb30a99a3db6aa9abc56efe32cc52cead47dfc394d846f912"
+   setx GEMINI_API_KEY "AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
+   ```
+
+   > PowerShell yerine Komut İstemi kullanıyorsanız `set ELEVENLABS_API_KEY=...` sözdizimini tercih edin. macOS/Linux tarafında `export ELEVENLABS_API_KEY=...` şeklinde ayarlayabilirsiniz.
+
+2. Mikrofon ve hoparlörünüzün erişilebilir olduğundan emin olun.
+
+3. Sesli asistanı başlatın:
+
+   ```bash
+   python -m assistant.voice
+   ```
+
+Asistan açıldığında ElevenLabs üzerinden sizi sesli olarak karşılar. "Harman" diyerek uyandırabilir, ardından komutunuzu normal konuşma dilinde söyleyebilirsiniz. Gemini planlayıcısı komutları `JarvisAssistant`'a çevirir; eğer komut çalıştırılabilir değilse Harman sohbet ederek yanıt verir. "Harman çıkış" dediğinizde oturum sonlanır.
+
 ## Mimari Özeti
 
 - `assistant/core`: Komut altyapısı, bağlam yönetimi ve ana asistan sınıfı.
 - `assistant/automation`: Dosya sistemi, uygulama kontrolü, Excel ve sistem düzeyi yardımcılar.
 - `assistant/speech`: Ses tanıma ve ses sentezi için sarmalayıcılar.
+- `assistant/ai`: Gemini tabanlı planlayıcı bileşenleri.
 - `assistant/plugins`: Spotify, PDF ve OCR gibi isteğe bağlı modüller.
 - `assistant/cli.py`: Terminal tabanlı deneyim.
+- `assistant/voice.py`: Sesle tetiklenen deneyim için giriş noktası.
 
 Daha kapsamlı mimari için `docs/architecture.md` dosyasına bakabilirsiniz.
 
