@@ -36,6 +36,9 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+> **Kolay yol:** Aynı adımları otomatikleştirmek için `windows_setup.bat` dosyasını çalıştırabilirsiniz. Betik Python'u kontrol eder,
+> sanal ortamı oluşturur/etkinleştirir, `requirements.txt`'i kurar ve ardından CLI ya da sesli asistan modunu seçmenizi ister.
+
 #### macOS / Linux (Bash)
 
 ```bash
@@ -90,6 +93,8 @@ Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden geli
    ```bash
    python -m assistant.voice
    ```
+
+   Alternatif olarak `windows_setup.bat` betiğinden **[2] Sesli asistan (VOICE)** seçeneğini kullanabilirsiniz.
 
 Asistan açıldığında ElevenLabs üzerinden sizi sesli olarak karşılar. "Harman" diyerek uyandırabilir, ardından komutunuzu normal konuşma dilinde söyleyebilirsiniz. Gemini planlayıcısı komutları `JarvisAssistant`'a çevirir; eğer komut çalıştırılabilir değilse Harman sohbet ederek yanıt verir. "Harman çıkış" dediğinizde oturum sonlanır.
 
