@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import re
 from dataclasses import dataclass, field
@@ -149,7 +150,7 @@ class SpeechSynthesizer:
             "text": text,
             "model_id": self.elevenlabs_model,
             "voice_settings": {"stability": 0.5, "similarity_boost": 0.5},
-            "output_format": "pcm_44100",
+            "output_format": "pcm_44100_16bit",
         }
         url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/stream"
         try:
@@ -291,17 +292,37 @@ class SpeechSynthesizer:
             LOGGER.warning("PyAudio bulunamadı, ElevenLabs sesi çalınamadı.")
             return False
         pa = pyaudio.PyAudio()
+        buffer = bytearray()
         try:
-            player = pa.open(format=pyaudio.paInt16, channels=1, rate=44100, output=True)
+            player = pa.open(
+                format=pyaudio.paInt16,
+                channels=1,
+                rate=44100,
+                output=True,
+                frames_per_buffer=2048,
+            )
             try:
                 for chunk in stream:
-                    if chunk:
-                        player.write(chunk)
+                    if not chunk:
+                        continue
+                    buffer.extend(chunk)
+                    usable = len(buffer) - (len(buffer) % 2)
+                    if usable:
+                        data = bytes(buffer[:usable])
+                        player.write(data, exception_on_underflow=False)
+                        del buffer[:usable]
+                if buffer:
+                    if len(buffer) % 2:
+                        buffer.append(0)
+                    player.write(bytes(buffer), exception_on_underflow=False)
             finally:
-                player.stop_stream()
-                player.close()
+                with contextlib.suppress(Exception):
+                    player.stop_stream()
+                with contextlib.suppress(Exception):
+                    player.close()
         finally:
-            pa.terminate()
+            with contextlib.suppress(Exception):
+                pa.terminate()
         return True
 
 

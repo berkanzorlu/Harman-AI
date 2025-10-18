@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import unicodedata
 from pathlib import Path
 from typing import Iterable, List, Optional
+
+
+LOGGER = logging.getLogger(__name__)
 
 try:
     from send2trash import send2trash
@@ -55,6 +59,23 @@ def permanent_delete(path: str) -> None:
     file_path.unlink()
 
 
+def _strip_concatenated_suffix(candidate: Path) -> Path:
+    """Clean up paths like ``C:\\Users\\BerkanDesktop`` → ``C:\\Users\\Berkan``."""
+
+    lowered = candidate.name.lower()
+    for suffix in ("desktop", "documents", "belgeler", "downloads"):
+        if lowered.endswith(suffix) and len(candidate.name) > len(suffix):
+            base = candidate.name[: -len(suffix)].rstrip(" -_\\/")
+            if base:
+                try:
+                    corrected = candidate.with_name(base)
+                except ValueError:  # pragma: no cover - defensive guard
+                    return candidate
+                LOGGER.debug("Profil yolu düzeltildi: %s → %s", candidate, corrected)
+                return corrected
+    return candidate
+
+
 def _user_home() -> Path:
     profile = os.environ.get("USERPROFILE")
     if profile:
@@ -62,7 +83,9 @@ def _user_home() -> Path:
         candidate = Path(expanded)
         if candidate.name.lower() == "desktop":
             candidate = candidate.parent
-        return candidate
+        candidate = _strip_concatenated_suffix(candidate)
+        if candidate.exists():
+            return candidate
 
     drive = os.environ.get("HOMEDRIVE")
     path = os.environ.get("HOMEPATH")
@@ -70,21 +93,70 @@ def _user_home() -> Path:
         candidate = Path(os.path.join(drive, path))
         if candidate.name.lower() == "desktop":
             candidate = candidate.parent
-        return candidate
+        candidate = _strip_concatenated_suffix(candidate)
+        if candidate.exists():
+            return candidate
 
     home = Path.home()
     if home.name.lower() == "desktop":
-        return home.parent
-    return home
+        home = home.parent
+    return _strip_concatenated_suffix(home)
+
+
+def _known_folder(guid: str, fallback: Path) -> Path:
+    if os.name != "nt":  # pragma: no cover - only used on Windows
+        return fallback
+    try:
+        import ctypes
+        from ctypes import byref
+        from ctypes.wintypes import HANDLE, LPWSTR
+        import uuid
+    except Exception:  # pragma: no cover - optional availability
+        return fallback
+
+    class _GUID(ctypes.Structure):  # type: ignore[name-defined]
+        _fields_ = [
+            ("Data1", ctypes.c_ulong),
+            ("Data2", ctypes.c_ushort),
+            ("Data3", ctypes.c_ushort),
+            ("Data4", ctypes.c_ubyte * 8),
+        ]
+
+    try:
+        guid_obj = uuid.UUID(guid)
+        data4 = (ctypes.c_ubyte * 8).from_buffer_copy(guid_obj.bytes[8:])
+        guid_struct = _GUID(
+            guid_obj.time_low,
+            guid_obj.time_mid,
+            guid_obj.time_hi_version,
+            data4,
+        )
+        ptr = LPWSTR()
+        result = ctypes.windll.shell32.SHGetKnownFolderPath(
+            byref(guid_struct),
+            0,
+            HANDLE(0),
+            byref(ptr),
+        )
+        if result != 0:
+            raise ctypes.WinError(result)
+        try:
+            return Path(ptr.value)
+        finally:
+            ctypes.windll.ole32.CoTaskMemFree(ptr)
+    except Exception as exc:  # pragma: no cover - defensive guard
+        LOGGER.debug("Bilinen klasör alınamadı (%s): %s", guid, exc)
+        return fallback
 
 
 def _desktop_path() -> Path:
-    # Windows masaüstü klasörleri yerelleştirilse bile fiziksel klasör adı Desktop olarak kalır.
-    return _user_home() / "Desktop"
+    fallback = _user_home() / "Desktop"
+    return _known_folder("B4BFCC3A-DB2C-424C-B029-7FE99A87C641", fallback)
 
 
 def _documents_path() -> Path:
-    return _user_home() / "Documents"
+    fallback = _user_home() / "Documents"
+    return _known_folder("FDD39AD0-238F-46AF-ADB4-6C85480369C7", fallback)
 
 
 _SPECIAL_LOCATION_PATTERNS: list[tuple[re.Pattern[str], Path]] = [
@@ -183,9 +255,14 @@ def resolve_path(path: str) -> Path:
         return base.expanduser().resolve()
 
     candidate = Path(expanded).expanduser()
+    candidate = _strip_concatenated_suffix(candidate)
     if not candidate.is_absolute():
         candidate = _user_home() / candidate
-    return candidate.resolve()
+    candidate = _strip_concatenated_suffix(candidate)
+    try:
+        return candidate.resolve()
+    except FileNotFoundError:  # pragma: no cover - path may not exist yet
+        return candidate
 
 
 def create_directory(path: str) -> Path:
