@@ -8,10 +8,12 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 
 - 🎯 **Komut Yöneticisi** – `JarvisAssistant` sınıfı, eklenebilir komutlar ile metin tabanlı etkileşim sağlar.
 - 🗂️ **Dosya Yönetimi** – Dosya arama, geri dönüşüm kutusuna taşıma, kalıcı silme ve şablon üretimi (`assistant.automation.files`).
+- 📁 **Akıllı Yol Çözümleme** – "Masaüstü" gibi doğal ifadeleri gerçek Windows masaüstü yoluna dönüştürür.
 - 🪟 **Uygulama Kontrolü** – Windows üzerinde uygulama açma/kapatma (`assistant.automation.apps`).
 - 📊 **Excel Otomasyonu** – `openpyxl` tabanlı hücre ve tablo yazma yardımcıları (`assistant.automation.excel`).
 - 🌐 **Web Otomasyonu** – Resmi siteleri bulup açma, Google araması ve YouTube video açma (`assistant.automation.web`).
 - 🎛️ **Medya Kontrolleri** – Sistem medya tuşlarıyla şarkı oynatma/durdurma ve parça atlama (`assistant.automation.system`).
+- 🔈 **Sistem Sesi Yönetimi** – pycaw ile ses seviyesini yüzdelik olarak ayarlama veya artırıp azaltma (`assistant.automation.system`).
 - 🖱️ **Fare & ⌨️ Klavye Komutları** – PyAutoGUI ile fare hareketi, tıklama, kaydırma ve klavye kısayollarını sesle tetikleme (`assistant.automation.system`).
 - 🎶 **Spotify Entegrasyonu** – Masaüstü uygulamasını yerel kısayollarla açar, oynatır/durdurur, parça atlar, favori ekler ve çalan şarkıyı öğrenmeye çalışır (`assistant.automation.spotify`).
 - 🧠 **Öğrenen Hafıza** – Başarısız komutlarda otomatik keşif yapar, bulduğu yolları `~/.harman/knowledge.json` içinde saklar ve tekrarlandığında aynı çözümü uygular (`assistant.learning`).
@@ -81,6 +83,9 @@ python -m assistant.cli --interactive
 - `html_bakim C:\\projeler\\bakim-sayfasi`
 - `excel_yaz calisma.xlsx Sheet1 A1 "Merhaba Dünya"`
 - `medya durdur`
+- `ses_ayarla 25`
+- `ses_artir 10`
+- `ses_durum`
 - `fare_hareket 500 300 0.5`
 - `fare_tikla left 2`
 - `klavye_tus ctrl c`
@@ -90,6 +95,8 @@ python -m assistant.cli --interactive
 - `youtube_oynat "Ankara at yarışı"`
 
 `medya` komutu aşağıdaki eylemleri kabul eder: `oynat`, `durdur`, `duraklat`, `sonraki`, `onceki`, `sesi_artir`, `sesi_azalt`, `sessiz`.
+
+Dosya veya klasör oluştururken `Masaüstü`, `desktop`, `%USERPROFILE%` gibi doğal ifadeler gerçek kullanıcı profiliniz altında çözümlenir; örneğin `dosya_olustur Masaüstü\notlar.txt` komutu Windows masaüstünüzde bir dosya oluşturur.
 
 Spotify komutlarının etkin olması için masaüstü uygulamasının açık olması, kısayolların devre dışı bırakılmamış olması ve `pyautogui` ile `pywinauto` kütüphanelerinin yüklü bulunması gerekir.
 
@@ -122,11 +129,11 @@ Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden geli
 
    Alternatif olarak `windows_setup.bat` betiğinden **[2] Sesli asistan (VOICE)** seçeneğini kullanabilirsiniz.
 
-Asistan açıldığında ElevenLabs üzerinden sizi doğal bir Türkçe sesle karşılar. "Harman" diyerek uyandırabilir, ardından komutunuzu normal konuşma dilinde söyleyebilirsiniz. Konuşmanız uzun veya duraklamalı olsa bile Harman cümlenizi bitirmenizi bekler. Gemini planlayıcısı gerektiğinde birden fazla komutu sırayla üretip çalıştırır; Harman istediğiniz web sayfalarını açar, YouTube videolarını başlatır, dosya/klasör oluşturur, Spotify'ı yönetir, medya oynatmayı durdurup devam ettirir veya HTML bakım sayfası hazırlayabilir. Komut üretilemediğinde duygunuza göre neşeli, esprili, kararlı ya da empatik bir üslupla sohbet ederek yanıt verir. 
+Asistan açıldığında ElevenLabs üzerinden sizi doğal bir Türkçe sesle karşılar. Varsayılan olarak "Harman" diyerek uyandırabilirsiniz; ayrıca "Artık sana Berkan diye seslenmek istiyorum" gibi bir cümle kurduğunuzda bu tercih kalıcı hafızaya eklenir ve bir sonraki oturumda da geçerli olur. Harman konuşmanız bitene kadar bekler, cevabını verdikten sonra kısa süre daha aktif kalarak ek sorularınızı siz yeniden seslenmeden dinler. Gemini planlayıcısı gerektiğinde birden fazla komutu sırayla üretip çalıştırır; Harman istediğiniz web sayfalarını açar, YouTube videolarını başlatır, dosya/klasör oluşturur, Spotify'ı yönetir, medya ve sistem sesini ayarlar veya HTML bakım sayfası hazırlayabilir. Komut üretilemediğinde duygunuza göre neşeli, esprili, kararlı ya da empatik bir üslupla sohbet ederek yanıt verir.
 
-Harman bir komutu yerine getiremediğinde (örneğin "Epic Games" uygulamasını bulamamak gibi) Windows'taki Start Menu kısayollarını ve yaygın program dizinlerini tarayarak yeni yollar keşfetmeye çalışır. Başarılı olduğunda çözümü `~/.harman/knowledge.json` dosyasına kaydeder (Windows'ta varsayılan olarak `C:\Users\<kullanıcı>\.harman\knowledge.json`); aynı komutu tekrar verdiğinizde önce bu bilgiye başvurarak zamanı boşa harcamaz. "Harman çıkış" dediğinizde oturum sonlanır.
+Harman bir komutu yerine getiremediğinde (örneğin "Epic Games" uygulamasını bulamamak gibi) Windows'taki Start Menu kısayollarını ve yaygın program dizinlerini tarayarak yeni yollar keşfetmeye çalışır. Başarılı olduğunda çözümü `~/.harman/knowledge.json` dosyasına kaydeder (Windows'ta varsayılan olarak `C:\Users\<kullanıcı>\.harman\knowledge.json`); aynı komutu tekrar verdiğinizde önce bu bilgiye başvurarak zamanı boşa harcamaz. Uyandırma kelimeleri de aynı dosyada saklanır, böylece sonraki oturumlarda "Berkan" gibi yeni çağrılar geçerli kalır. "Harman çıkış" (veya seçtiğiniz yeni uyandırma kelimesiyle "çıkış") dediğinizde oturum sonlanır.
 
-> **Sesli çıktı notu:** ElevenLabs entegrasyonu, Türkçe destekleyen bir sesi otomatik seçer ve akıcı konuşma için sesi PCM formatında yayınlar. Bunun çalışabilmesi için `PyAudio` kütüphanesinin yüklü olması ve ses aygıtlarınızın Windows tarafından tanınması gerekir. ElevenLabs yanıt veremezse sistem `pyttsx3` yedek sesine geri döner.
+> **Sesli çıktı notu:** ElevenLabs entegrasyonu, Türkçe destekleyen bir sesi otomatik seçer ve akıcı konuşma için sesi PCM formatında yayınlar. Bunun çalışabilmesi için `PyAudio` kütüphanesinin yüklü olması ve ses aygıtlarınızın Windows tarafından tanınması gerekir. Sağlanan ses kimliği doğrulanamazsa asistan otomatik olarak erişilebilir başka bir Türkçe sesi dener; tüm denemeler başarısız olursa sistem `pyttsx3` yedek sesine geri döner.
 
 ## Mimari Özeti
 

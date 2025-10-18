@@ -27,6 +27,12 @@ try:  # pragma: no cover - optional dependency
 except ImportError:  # pragma: no cover - optional dependency
     requests = None  # type: ignore
 
+try:  # pragma: no cover - optional dependency
+    from elevenlabs import ElevenLabs, VoiceSettings
+except ImportError:  # pragma: no cover - optional dependency
+    ElevenLabs = None  # type: ignore
+    VoiceSettings = None  # type: ignore
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -62,6 +68,7 @@ class SpeechSynthesizer:
         repr=False,
     )
     _elevenlabs_catalog: list[dict] | None = field(default=None, init=False, repr=False)
+    _failed_voice_ids: set[str] = field(default_factory=set, init=False, repr=False)
 
     def speak(self, text: str) -> None:
         if not text:
@@ -136,9 +143,21 @@ class SpeechSynthesizer:
         url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/stream"
         try:
             with requests.post(url, headers=headers, json=payload, timeout=60, stream=True) as response:
+                if response.status_code == 404:
+                    self._failed_voice_ids.add(str(voice_id).lower())
+                    LOGGER.warning("ElevenLabs sesi bulunamadı (404): %s", voice_id)
+                    self._elevenlabs_ready = False
+                    if self._ensure_elevenlabs() and (self._elevenlabs_voice_id or "").lower() != str(voice_id).lower():
+                        return self._speak_with_elevenlabs(text)
+                    return False
                 response.raise_for_status()
                 return self._play_pcm_stream(response.iter_content(chunk_size=4096))
         except Exception as exc:  # pragma: no cover - runtime guard
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if status == 404:
+                self._failed_voice_ids.add(str(voice_id).lower())
+                LOGGER.warning("ElevenLabs sesi bulunamadı: %s", voice_id)
+                self._elevenlabs_ready = False
             LOGGER.warning("ElevenLabs isteği başarısız oldu: %s", exc)
             return False
 
@@ -170,6 +189,8 @@ class SpeechSynthesizer:
         if not candidate:
             return False
         normalized = candidate.lower()
+        if normalized in self._failed_voice_ids:
+            return False
         for voice in voices:
             name = str(voice.get("name") or "").strip()
             voice_id = str(voice.get("voice_id") or "").strip()
@@ -178,15 +199,39 @@ class SpeechSynthesizer:
             if normalized in comparisons or (normalized and normalized in name.lower()):
                 chosen_id = voice_id or candidate
                 if chosen_id:
-                    self._elevenlabs_voice_id = chosen_id
-                    self.elevenlabs_voice = name or candidate
-                    LOGGER.info("ElevenLabs ses seçildi: %s (%s)", self.elevenlabs_voice, chosen_id)
-                    return True
-        if self._voice_id_pattern.match(candidate):
+                    if self._verify_voice_id(chosen_id):
+                        self._elevenlabs_voice_id = chosen_id
+                        self.elevenlabs_voice = name or candidate
+                        LOGGER.info("ElevenLabs ses seçildi: %s (%s)", self.elevenlabs_voice, chosen_id)
+                        return True
+        if self._voice_id_pattern.match(candidate) and self._verify_voice_id(candidate):
             self._elevenlabs_voice_id = candidate
             LOGGER.info("ElevenLabs özel ses ID'si kullanılacak: %s", candidate)
             return True
         return False
+
+    def _verify_voice_id(self, voice_id: str) -> bool:
+        candidate = voice_id.strip()
+        if not candidate or requests is None or not self.elevenlabs_api_key:
+            return bool(candidate)
+        key = candidate.lower()
+        if key in self._failed_voice_ids:
+            return False
+        try:
+            response = requests.get(
+                f"https://api.elevenlabs.io/v1/voices/{candidate}",
+                headers={"xi-api-key": self.elevenlabs_api_key},
+                timeout=8,
+            )
+            if response.status_code == 404:
+                self._failed_voice_ids.add(key)
+                LOGGER.warning("ElevenLabs ses ID'si bulunamadı: %s", candidate)
+                return False
+            response.raise_for_status()
+        except Exception as exc:  # pragma: no cover - runtime guard
+            LOGGER.debug("ElevenLabs ses doğrulaması tamamlanamadı: %s", exc)
+            return True
+        return True
 
     def _assign_voice_by_language(self, voices: list[dict]) -> None:
         if not voices:
@@ -224,10 +269,11 @@ class SpeechSynthesizer:
                 voice_id = str(voice.get("voice_id") or "").strip()
                 if voice_id:
                     name = str(voice.get("name") or voice_id)
-                    self._elevenlabs_voice_id = voice_id
-                    self.elevenlabs_voice = name
-                    LOGGER.info("ElevenLabs dil eşleşmesiyle ses seçildi: %s (%s)", name, voice_id)
-                    return
+                    if self._verify_voice_id(voice_id):
+                        self._elevenlabs_voice_id = voice_id
+                        self.elevenlabs_voice = name
+                        LOGGER.info("ElevenLabs dil eşleşmesiyle ses seçildi: %s (%s)", name, voice_id)
+                        return
 
     def _play_pcm_stream(self, stream: Iterable[bytes]) -> bool:
         if pyaudio is None:
@@ -250,9 +296,10 @@ class SpeechSynthesizer:
 
 @dataclass
 class SpeechRecognizer:
-    energy_threshold: int = 300
-    pause_threshold: float = 1.4
-    phrase_time_limit: Optional[int] = 15
+    energy_threshold: int = 250
+    pause_threshold: float = 2.2
+    phrase_time_limit: Optional[int] = 25
+    non_speaking_duration: float = 0.8
 
     def listen(self, timeout: Optional[int] = None) -> str:
         if sr is None:
@@ -262,8 +309,13 @@ class SpeechRecognizer:
         recognizer = sr.Recognizer()
         recognizer.energy_threshold = self.energy_threshold
         recognizer.pause_threshold = self.pause_threshold
+        recognizer.non_speaking_duration = self.non_speaking_duration
         recognizer.dynamic_energy_threshold = True
         with sr.Microphone() as source:
+            try:
+                recognizer.adjust_for_ambient_noise(source, duration=0.6)
+            except Exception:  # pragma: no cover - environment dependent
+                pass
             audio = recognizer.listen(
                 source,
                 timeout=timeout,
@@ -272,6 +324,18 @@ class SpeechRecognizer:
         try:
             return recognizer.recognize_google(audio, language="tr-TR")
         except sr.UnknownValueError:
+            try:
+                result = recognizer.recognize_google(audio, language="tr-TR", show_all=True)
+            except sr.UnknownValueError:
+                return ""
+            if isinstance(result, dict):
+                alternatives = result.get("alternative")
+                if isinstance(alternatives, list):
+                    for option in alternatives:
+                        if isinstance(option, dict):
+                            transcript = option.get("transcript")
+                            if transcript:
+                                return str(transcript)
             return ""
 
 

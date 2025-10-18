@@ -17,6 +17,17 @@ try:  # pragma: no cover - optional dependency
 except ImportError:  # pragma: no cover - optional dependency
     pyautogui = None  # type: ignore
 
+try:  # pragma: no cover - optional dependency
+    from comtypes import CLSCTX_ALL
+    from ctypes import POINTER, cast
+    from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+except ImportError:  # pragma: no cover - optional dependency
+    CLSCTX_ALL = None  # type: ignore
+    AudioUtilities = None  # type: ignore
+    IAudioEndpointVolume = None  # type: ignore
+    cast = None  # type: ignore
+    POINTER = None  # type: ignore
+
 
 WINDOWS_ONLY_MESSAGE = "Bu özellik yalnızca Windows üzerinde kullanılabilir."
 
@@ -73,6 +84,56 @@ def control_media(action: str) -> None:
         raise RuntimeError(f"Medya tuşu gönderilemedi: {exc}") from exc
 
 
+def _ensure_endpoint() -> "IAudioEndpointVolume":
+    if platform.system() != "Windows":
+        raise RuntimeError(WINDOWS_ONLY_MESSAGE)
+    if AudioUtilities is None or IAudioEndpointVolume is None or CLSCTX_ALL is None or cast is None or POINTER is None:
+        raise RuntimeError(
+            "pycaw/comtypes kütüphaneleri eksik. `pip install pycaw comtypes` komutunu çalıştırın."
+        )
+    devices = AudioUtilities.GetSpeakers()
+    interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+    endpoint = cast(interface, POINTER(IAudioEndpointVolume))
+    return endpoint
+
+
+def get_system_volume() -> float:
+    """Return the current master volume as a percentage."""
+
+    endpoint = _ensure_endpoint()
+    try:
+        scalar = float(endpoint.GetMasterVolumeLevelScalar())
+    finally:
+        try:
+            endpoint.Release()
+        except AttributeError:  # pragma: no cover - release best effort
+            pass
+    return max(0.0, min(100.0, round(scalar * 100.0, 1)))
+
+
+def set_system_volume(percent: float) -> float:
+    """Set master volume to ``percent`` (0-100) and return the new level."""
+
+    endpoint = _ensure_endpoint()
+    clamped = max(0.0, min(100.0, float(percent))) / 100.0
+    try:
+        endpoint.SetMasterVolumeLevelScalar(clamped, None)
+        scalar = float(endpoint.GetMasterVolumeLevelScalar())
+    finally:
+        try:
+            endpoint.Release()
+        except AttributeError:  # pragma: no cover - release best effort
+            pass
+    return max(0.0, min(100.0, round(scalar * 100.0, 1)))
+
+
+def adjust_system_volume(delta: float) -> float:
+    """Change the master volume by ``delta`` percent and return the new level."""
+
+    current = get_system_volume()
+    return set_system_volume(current + float(delta))
+
+
 def move_mouse(x: float, y: float, duration: float = 0.0) -> None:
     if pyautogui is None:
         raise RuntimeError("pyautogui kütüphanesi eksik. `pip install pyautogui` komutunu çalıştırın.")
@@ -122,5 +183,8 @@ __all__ = [
     "scroll_mouse",
     "type_text",
     "press_keys",
+    "get_system_volume",
+    "set_system_volume",
+    "adjust_system_volume",
 ]
 

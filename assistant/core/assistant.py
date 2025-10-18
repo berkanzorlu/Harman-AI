@@ -236,6 +236,40 @@ class JarvisAssistant:
                 return f"Medya komutu uygulanamadı: {exc}"
             return f"Medya komutu çalıştırıldı: {action}"
 
+        def volume_set_handler(ctx: CommandContext) -> str:
+            value_text = ctx.get("0")
+            if value_text is None:
+                return "Ses seviyesini belirtmelisiniz (0-100)."
+            try:
+                value = float(value_text.replace("%", ""))
+            except ValueError:
+                return "Ses seviyesi sayısal olmalıdır."
+            try:
+                new_level = system.set_system_volume(value)
+            except RuntimeError as exc:
+                raise CommandFailed(f"Ses seviyesi ayarlanamadı: {exc}")
+            return f"Sistem sesi %{int(round(new_level))} seviyesine ayarlandı."
+
+        def volume_adjust_handler(ctx: CommandContext, direction: int) -> str:
+            step_text = ctx.get("0") or "5"
+            try:
+                step = float(step_text)
+            except ValueError:
+                return "Ses değişimi sayısal olmalıdır."
+            try:
+                new_level = system.adjust_system_volume(direction * step)
+            except RuntimeError as exc:
+                raise CommandFailed(f"Ses seviyesi değiştirilemedi: {exc}")
+            action = "arttırıldı" if direction > 0 else "azaltıldı"
+            return f"Ses {action}, yeni seviye %{int(round(new_level))}."
+
+        def volume_status_handler(_: CommandContext) -> str:
+            try:
+                level = system.get_system_volume()
+            except RuntimeError as exc:
+                raise CommandFailed(f"Ses seviyesi okunamadı: {exc}")
+            return f"Mevcut sistem sesi %{int(round(level))}."
+
         def mouse_move_handler(ctx: CommandContext) -> str:
             x_text = ctx.get("0")
             y_text = ctx.get("1")
@@ -406,6 +440,20 @@ class JarvisAssistant:
                     media_handler,
                     aliases=("medya_kontrol", "media"),
                 ),
+                Command("ses_ayarla", "Sistem sesini yüzdelik ayarlar.", volume_set_handler, aliases=("volume_set",)),
+                Command(
+                    "ses_artir",
+                    "Sistem sesini belirtilen miktarda arttırır.",
+                    lambda ctx: volume_adjust_handler(ctx, 1),
+                    aliases=("volume_up",),
+                ),
+                Command(
+                    "ses_azalt",
+                    "Sistem sesini belirtilen miktarda azaltır.",
+                    lambda ctx: volume_adjust_handler(ctx, -1),
+                    aliases=("volume_down",),
+                ),
+                Command("ses_durum", "Geçerli sistem sesini bildirir.", volume_status_handler, aliases=("volume_status",)),
                 Command("fare_hareket", "Fare imlecini taşır.", mouse_move_handler, aliases=("mouse_move",)),
                 Command("fare_tikla", "Fare ile tıklama yapar.", mouse_click_handler, aliases=("mouse_click",)),
                 Command("fare_scroll", "Fare tekerleğini kaydırır.", mouse_scroll_handler, aliases=("mouse_scroll",)),

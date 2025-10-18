@@ -14,9 +14,9 @@ assistant/
 │   └── gemini.py         # Gemini 2.5 Flash tabanlı planlayıcı
 ├── automation/
 │   ├── apps.py           # Windows uygulamalarını açma / kapatma
-│   ├── files.py          # Dosya arama, oluşturma ve şablon yardımcıları
+│   ├── files.py          # Dosya arama, masaüstü/USERPROFILE kısayollarını çözme ve şablon yardımcıları
 │   ├── excel.py          # openpyxl tabanlı Excel otomasyonu
-│   ├── system.py         # Pano, ekran görüntüsü, medya ve fare/klavye kontrolü
+│   ├── system.py         # Pano, ekran görüntüsü, medya, sistem sesi ve fare/klavye kontrolü
 │   ├── spotify.py        # Spotify masaüstünü yerel kısayollarla kontrol eder
 │   └── web.py            # Tarayıcı açma, arama ve medya komutları
 ├── learning/
@@ -60,13 +60,13 @@ assistant/
 
 ## Sesli Asistan Entegrasyonu
 
-- `SpeechRecognizer.listen` metodu Google Speech API'yi kullanır; çevrimdışı alternatifler için Vosk gibi kütüphaneler entegre edilebilir.
-- `SpeechSynthesizer.speak`, çevrimdışı senaryolar için `pyttsx3`, çevrimiçi senaryolar için ise otomatik Türkçe ses seçimiyle ElevenLabs TTS üzerinden çıktı üretir ve duygusal ton uygular.
-- Wake-word işleyici, kullanıcı duygusuna göre neşeli/esprili/kararlı yanıtlar oluşturur ve planlayıcıdan gelen talimatları doğal konuşmaya dönüştürür.
+- `SpeechRecognizer.listen` metodu Google Speech API'yi kullanır; ortam gürültüsüne uyum sağlamak için dinamik eşik ayarı, daha uzun bekleme süresi ve alternatif sonuç kontrolü ile Türkçe kelimelerin kaçırılması azaltılır.
+- `SpeechSynthesizer.speak`, çevrimdışı senaryolar için `pyttsx3`, çevrimiçi senaryolar için ise otomatik Türkçe ses seçimiyle ElevenLabs TTS üzerinden çıktı üretir. Ses kimliği 404 döndürürse başka uygun sesler denenir.
+- Wake-word işleyici, kullanıcı duygusuna göre neşeli/esprili/kararlı yanıtlar oluşturur, tercih ettiğiniz yeni uyandırma kelimelerini kalıcı olarak saklar ve kısa süreli sohbet modunda yeniden seslenmenizi beklemeden sizi dinlemeye devam eder.
 
 ## Öğrenme Döngüsü
 
-- `KnowledgeStore`, `~/.harman/knowledge.json` dosyasında komutlara dair çözümleri saklar.
+- `KnowledgeStore`, `~/.harman/knowledge.json` dosyasında komutlara dair çözümleri ve kullanıcı tercihlerini (ör. özel uyandırma kelimeleri) saklar.
 - `LearningManager`, komut çalışmadan önce daha önce bulunan yolları dener; başarısızlık durumunda `automation.apps.find_application_candidates` fonksiyonu ile Start Menu ve Program Files dizinlerini tarar.
 - Yeni bir çözüm bulunduğunda, tekrar kullanabilmek için depoya kaydedilir ve kullanıcıya öğrenildiği bildirilir.
 

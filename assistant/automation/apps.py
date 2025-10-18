@@ -42,6 +42,13 @@ def launch_application(target: str, arguments: Optional[Iterable[str]] = None) -
         except OSError as exc:  # pragma: no cover - runtime guard
             raise RuntimeError(f"{target} başlatılırken sistem hatası: {exc}") from exc
 
+    for candidate in find_application_candidates(target, limit=1):
+        try:
+            os.startfile(str(candidate))  # type: ignore[attr-defined]
+            return
+        except OSError as exc:  # pragma: no cover - runtime guard
+            raise RuntimeError(f"{candidate} açılamadı: {exc}") from exc
+
     ps_args: list[str] = ["powershell", "-NoLogo", "-NoProfile", "-Command"]
     escaped_target = target.replace("'", "''")
     if arguments:

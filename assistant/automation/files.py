@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import re
+import unicodedata
 from pathlib import Path
 from typing import List, Optional
 
@@ -15,7 +18,7 @@ def search_files(term: str, base_path: Optional[str] = None, limit: int = 100) -
     """Return a list of file paths that contain the search term."""
 
     term = term.lower()
-    base = Path(base_path or Path.home())
+    base = resolve_path(base_path) if base_path else _user_home().resolve()
     matches: List[str] = []
     for path in base.rglob("*"):
         if not path.is_file():
@@ -52,10 +55,65 @@ def permanent_delete(path: str) -> None:
     file_path.unlink()
 
 
+def _user_home() -> Path:
+    profile = os.environ.get("USERPROFILE")
+    if profile:
+        return Path(profile)
+    return Path.home()
+
+
+def _desktop_path() -> Path:
+    # Windows masaüstü klasörleri yerelleştirilse bile fiziksel klasör adı Desktop olarak kalır.
+    return _user_home() / "Desktop"
+
+
+_SPECIAL_LOCATION_PATTERNS: list[tuple[re.Pattern[str], Path]] = [
+    (
+        re.compile(r"^(masaüst[üu]|masaustu|desktop)(?P<suffix>.*)$", re.IGNORECASE),
+        _desktop_path(),
+    ),
+]
+
+
+def _clean_suffix(text: str) -> str:
+    cleaned = text.strip()
+    if not cleaned:
+        return ""
+    lowered = unicodedata.normalize("NFKD", cleaned).casefold()
+    for suffix in ("ne", "na", "ye", "ya", "de", "da", "den", "dan", "te", "ta"):
+        if lowered.startswith(suffix):
+            cleaned = cleaned[len(suffix) :].lstrip("\\/ ,.-_")
+            break
+    return cleaned.lstrip("\\/ ,.-_")
+
+
+def resolve_path(path: str) -> Path:
+    """Resolve user friendly path expressions (Desktop, %USERPROFILE%, etc.)."""
+
+    text = (path or "").strip().strip('"')
+    if not text:
+        return _user_home().resolve()
+
+    expanded = os.path.expandvars(text)
+    for pattern, base in _SPECIAL_LOCATION_PATTERNS:
+        match = pattern.match(expanded)
+        if not match:
+            continue
+        remainder = _clean_suffix(match.group("suffix") or "")
+        if remainder:
+            return (base / remainder).expanduser().resolve()
+        return base.expanduser().resolve()
+
+    candidate = Path(expanded).expanduser()
+    if not candidate.is_absolute():
+        candidate = _user_home() / candidate
+    return candidate.resolve()
+
+
 def create_directory(path: str) -> Path:
     """Create a directory (and parents) if it does not yet exist."""
 
-    directory = Path(path).expanduser().resolve()
+    directory = resolve_path(path)
     directory.mkdir(parents=True, exist_ok=True)
     return directory
 
@@ -63,7 +121,7 @@ def create_directory(path: str) -> Path:
 def create_file(path: str, content: str = "", overwrite: bool = True) -> Path:
     """Create or overwrite a file with the supplied content."""
 
-    file_path = Path(path).expanduser().resolve()
+    file_path = resolve_path(path)
     file_path.parent.mkdir(parents=True, exist_ok=True)
     if file_path.exists() and not overwrite:
         raise FileExistsError(str(file_path))
@@ -74,7 +132,7 @@ def create_file(path: str, content: str = "", overwrite: bool = True) -> Path:
 def append_file(path: str, content: str) -> Path:
     """Append text content to a file, creating it when required."""
 
-    file_path = Path(path).expanduser().resolve()
+    file_path = resolve_path(path)
     file_path.parent.mkdir(parents=True, exist_ok=True)
     with file_path.open("a", encoding="utf-8") as handle:
         handle.write(content)
@@ -104,6 +162,7 @@ __all__ = [
     "search_files",
     "safe_delete",
     "permanent_delete",
+    "resolve_path",
     "create_directory",
     "create_file",
     "append_file",

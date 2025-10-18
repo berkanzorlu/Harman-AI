@@ -2,18 +2,24 @@
 
 from __future__ import annotations
 
+import difflib
 import os
 import random
+import re
 import sys
 import time
-from typing import Tuple
+import unicodedata
+from typing import Any, Iterable, List, Sequence, Set, Tuple
 
 from assistant.ai import GeminiPlanner, PlannerResult, PlannerUnavailable
 from assistant.core.assistant import JarvisAssistant, UnknownCommandError
 from assistant.core.context import AssistantContext
 from assistant.speech.speech import SpeechEngineUnavailable, SpeechRecognizer, SpeechSynthesizer
 
-WAKE_WORDS = ("harman",)
+DEFAULT_WAKE_WORD = "harman"
+CONVERSATION_TIMEOUT = 20.0
+WAKE_WORD_DOMAIN = "voice.wake"
+WAKE_WORD_KEY = "wake_words"
 
 CHEERFUL_WORDS = {"harika", "süper", "mutluyum", "şahane", "teşekkür"}
 SAD_WORDS = {"üzgün", "mutsuz", "kötü", "canım sıkkın", "moralim bozuk"}
@@ -68,14 +74,95 @@ def _style_reply(base: str, emotion: str) -> str:
     return base
 
 
-def _strip_wake_word(text: str) -> Tuple[str, bool]:
-    lowered = text.lower()
-    for wake in WAKE_WORDS:
-        index = lowered.find(wake)
-        if index >= 0:
-            remainder = text[index + len(wake) :].lstrip(" ,:;!?\t")
+def _normalize_token(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text)
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return stripped.casefold()
+
+
+def _format_wake_words(words: Sequence[str]) -> str:
+    cleaned = [word.strip() for word in words if word and word.strip()]
+    if not cleaned:
+        cleaned = [DEFAULT_WAKE_WORD]
+    quoted = [f"'{word.strip().capitalize()}'" for word in cleaned]
+    if len(quoted) == 1:
+        return quoted[0]
+    return ", ".join(quoted[:-1]) + f" veya {quoted[-1]}"
+
+
+def _load_wake_words(store: Any) -> List[str]:
+    words: List[str] = []
+    if store is not None and hasattr(store, "recall"):
+        record = store.recall(WAKE_WORD_DOMAIN, WAKE_WORD_KEY)  # type: ignore[call-arg]
+        if isinstance(record, dict):
+            raw = record.get("words")
+            if isinstance(raw, list):
+                for item in raw:
+                    if isinstance(item, str) and item.strip():
+                        words.append(item.strip())
+    if not words:
+        words = [DEFAULT_WAKE_WORD]
+    return words
+
+
+def _store_wake_words(store: Any, words: Sequence[str]) -> None:
+    if store is None or not hasattr(store, "remember"):
+        return
+    unique: List[str] = []
+    seen: Set[str] = set()
+    for word in words:
+        normalized = _normalize_token(word)
+        if normalized in seen or not word.strip():
+            continue
+        seen.add(normalized)
+        unique.append(word)
+    store.remember(WAKE_WORD_DOMAIN, WAKE_WORD_KEY, {"words": unique})  # type: ignore[attr-defined]
+
+
+def _strip_wake_word(text: str, wake_words: Sequence[str]) -> Tuple[str, bool]:
+    for wake in wake_words:
+        pattern = re.compile(rf"\b{re.escape(wake)}\b", re.IGNORECASE)
+        match = pattern.search(text)
+        if match:
+            remainder = text[match.end() :].lstrip(" ,:;!?\t")
             return remainder or "", True
+
+    for token in re.finditer(r"[\w'çğıöşüİÇĞÖŞÜ]+", text, re.UNICODE):
+        piece = token.group()
+        for wake in wake_words:
+            ratio = difflib.SequenceMatcher(None, _normalize_token(piece), _normalize_token(wake)).ratio()
+            if ratio >= 0.75:
+                remainder = text[token.end() :].lstrip(" ,:;!?\t")
+                return remainder or "", True
     return text, False
+
+
+_WAKE_CHANGE_PATTERNS: Sequence[re.Pattern[str]] = (
+    re.compile(r"artık sana (?P<name>[^.?!]+?) diye seslenmek istiyorum", re.IGNORECASE),
+    re.compile(r"artık sana (?P<name>[^.?!]+?) diye hitap edeceğim", re.IGNORECASE),
+    re.compile(r"artık seni (?P<name>[^.?!]+?) diye çağıracağım", re.IGNORECASE),
+)
+
+
+def _extract_wake_word_change(text: str) -> str:
+    for pattern in _WAKE_CHANGE_PATTERNS:
+        match = pattern.search(text)
+        if not match:
+            continue
+        candidate = match.group("name")
+        if not isinstance(candidate, str):
+            continue
+        candidate = re.sub(r"[^0-9A-Za-zçğıöşüÇĞİÖŞÜ ]+", "", candidate).strip()
+        if not candidate:
+            continue
+        return candidate.split()[0]
+    return ""
+
+
+def _update_wake_words(words: Sequence[str], new_word: str) -> List[str]:
+    normalized_new = _normalize_token(new_word)
+    filtered = [word for word in words if _normalize_token(word) != normalized_new]
+    return [new_word] + filtered if new_word else list(filtered or words)
 
 
 def _smalltalk_reply(user_text: str) -> str:
@@ -131,6 +218,13 @@ def run_voice_assistant() -> int:
         elevenlabs_language=os.getenv("ELEVENLABS_LANGUAGE", "tr"),
     )
 
+    knowledge_store = getattr(assistant, "knowledge", None)
+    wake_words = _load_wake_words(knowledge_store)
+    exit_hint = wake_words[0].strip().capitalize() if wake_words else DEFAULT_WAKE_WORD.capitalize()
+    wake_prompt = _format_wake_words(wake_words)
+    conversation_active = False
+    last_interaction = 0.0
+
     planner: GeminiPlanner | None
     try:
         planner = GeminiPlanner(api_key=os.getenv("GEMINI_API_KEY"))
@@ -138,7 +232,10 @@ def run_voice_assistant() -> int:
         print(f"Gemini planlayıcısı devre dışı: {exc}")
         planner = None
 
-    greeting = "Merhaba, ben Harman. Sadece 'Harman' diyerek beni uyandırabilirsin."
+    if len(wake_words) == 1:
+        greeting = f"Merhaba, ben Harman. Sadece {wake_prompt} diyerek beni uyandırabilirsin."
+    else:
+        greeting = f"Merhaba, ben Harman. {wake_prompt} diyerek beni uyandırabilirsin."
     try:
         synthesizer.speak(greeting)
     except SpeechEngineUnavailable as exc:
@@ -146,7 +243,7 @@ def run_voice_assistant() -> int:
         return 1
 
     print(greeting)
-    print("Dinleme başlatıldı. Çıkmak için Ctrl+C veya 'Harman çıkış' deyin.")
+    print(f"Dinleme başlatıldı. Çıkmak için Ctrl+C veya '{exit_hint} çıkış' deyin.")
 
     while True:
         try:
@@ -159,20 +256,49 @@ def run_voice_assistant() -> int:
             time.sleep(1.0)
             continue
 
+        now = time.time()
+        if conversation_active and now - last_interaction > CONVERSATION_TIMEOUT:
+            conversation_active = False
+
         heard = heard.strip()
         if not heard:
             continue
         print(f"Kullanıcı: {heard}")
 
-        command_text, activated = _strip_wake_word(heard)
-        if not activated:
+        command_text, activated = _strip_wake_word(heard, wake_words)
+        if activated:
+            conversation_active = True
+            last_interaction = now
+        elif conversation_active:
+            command_text = heard
+        else:
             continue
 
         if not command_text:
             acknowledgement = _style_reply("Evet, dinliyorum.", _detect_emotion(heard))
             synthesizer.speak(acknowledgement)
             print(f"Harman: {acknowledgement}")
+            last_interaction = time.time()
             continue
+
+        wake_update = _extract_wake_word_change(command_text)
+        if wake_update:
+            wake_update = wake_update.strip()
+            if wake_update:
+                wake_words = _update_wake_words(wake_words, wake_update)
+                _store_wake_words(knowledge_store, wake_words)
+                wake_prompt = _format_wake_words(wake_words)
+                exit_hint = wake_words[0].strip().capitalize() if wake_words else DEFAULT_WAKE_WORD.capitalize()
+                acknowledgement = _style_reply(
+                    f"Artık {wake_prompt} diyerek beni çağırabilirsin.",
+                    _detect_emotion(command_text),
+                )
+                synthesizer.speak(acknowledgement)
+                print(f"Harman: {acknowledgement}")
+                print(f"[BILGI] Güncel uyandırma kelimeleri: {wake_prompt}")
+                last_interaction = time.time()
+                conversation_active = True
+                continue
 
         lowered_command = command_text.lower()
         if lowered_command in {"", "çık", "çıkış", "kapat", "görüşürüz"}:
@@ -213,6 +339,8 @@ def run_voice_assistant() -> int:
             print(f"Ses sentezinde hata: {exc}")
             return 1
         print(f"Harman: {reply}")
+        last_interaction = time.time()
+        conversation_active = True
 
 
 def main() -> int:
