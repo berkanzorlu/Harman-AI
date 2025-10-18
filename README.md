@@ -16,9 +16,30 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 
 ## Kurulum
 
+> Aşağıdaki komutları bulunduğunuz ortama göre çalıştırın. Windows'ta `source` komutu bulunmadığından, sanal ortamı etkinleştirmek için PowerShell veya Komut İstemi'ne özgü sözdizimini kullanmanız gerekir.
+
+#### Windows (PowerShell)
+
+```powershell
+python -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass  # yalnızca gerekli ise
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+#### Windows (Komut İstemi)
+
+```bat
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+#### macOS / Linux (Bash)
+
 ```bash
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
