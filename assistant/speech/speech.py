@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import io
 import logging
 import re
 from dataclasses import dataclass, field
@@ -19,14 +20,21 @@ except ImportError:  # pragma: no cover - optional dependency
     sr = None  # type: ignore
 
 try:  # pragma: no cover - optional dependency
-    import pyaudio
-except ImportError:  # pragma: no cover - optional dependency
-    pyaudio = None  # type: ignore
-
-try:  # pragma: no cover - optional dependency
     import requests
 except ImportError:  # pragma: no cover - optional dependency
     requests = None  # type: ignore
+
+try:  # pragma: no cover - optional dependency
+    from pydub import AudioSegment
+    from pydub.playback import play as play_audio_segment
+except ImportError:  # pragma: no cover - optional dependency
+    AudioSegment = None  # type: ignore
+    play_audio_segment = None  # type: ignore
+
+try:  # pragma: no cover - optional dependency
+    import pyaudio
+except ImportError:  # pragma: no cover - optional dependency
+    pyaudio = None  # type: ignore
 
 try:  # pragma: no cover - optional dependency
     from elevenlabs import ElevenLabs, VoiceSettings
@@ -146,16 +154,17 @@ class SpeechSynthesizer:
         voice_id = self._elevenlabs_voice_id
         if not voice_id:
             return False
+        use_mp3 = AudioSegment is not None and play_audio_segment is not None
         headers = {
             "xi-api-key": self.elevenlabs_api_key or "",
-            "Accept": "application/octet-stream",
+            "Accept": "audio/mpeg" if use_mp3 else "application/octet-stream",
             "Content-Type": "application/json",
         }
         payload = {
             "text": text,
             "model_id": self.elevenlabs_model,
             "voice_settings": {"stability": 0.5, "similarity_boost": 0.5},
-            "output_format": "pcm_44100_16bit",
+            "output_format": "mp3_44100_128" if use_mp3 else "pcm_44100_16bit",
         }
         url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/stream"
         try:
@@ -194,6 +203,9 @@ class SpeechSynthesizer:
                         detail = str(remainder[:200])
                     LOGGER.warning("ElevenLabs akışı ses yerine metin döndürdü: %s", detail)
                     return False
+                if use_mp3:
+                    data = first_chunk + b"".join(iterator)
+                    return self._play_mp3_stream(data)
                 return self._play_pcm_stream(_prepend_chunk(first_chunk, iterator))
         except Exception as exc:  # pragma: no cover - runtime guard
             status = getattr(getattr(exc, "response", None), "status_code", None)
@@ -362,6 +374,27 @@ class SpeechSynthesizer:
         finally:
             with contextlib.suppress(Exception):
                 pa.terminate()
+        return True
+
+    def _play_mp3_stream(self, data: bytes) -> bool:
+        if not data:
+            LOGGER.warning("ElevenLabs MP3 verisi boş döndü.")
+            return False
+        if AudioSegment is None or play_audio_segment is None:
+            LOGGER.warning(
+                "pydub bulunamadı, ElevenLabs MP3 çıktısı çalınamadı. pyttsx3'e geri dönülüyor."
+            )
+            return False
+        try:
+            segment = AudioSegment.from_file(io.BytesIO(data), format="mp3")
+        except Exception as exc:  # pragma: no cover - runtime guard
+            LOGGER.warning("ElevenLabs MP3 verisi çözümlenemedi: %s", exc)
+            return False
+        try:
+            play_audio_segment(segment)
+        except Exception as exc:  # pragma: no cover - runtime guard
+            LOGGER.warning("ElevenLabs MP3 oynatımı başarısız oldu: %s", exc)
+            return False
         return True
 
 
