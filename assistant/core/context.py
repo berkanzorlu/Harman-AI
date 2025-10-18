@@ -14,6 +14,7 @@ def _default_capabilities() -> Dict[str, bool]:
         "system.files": True,
         "system.apps": False,
         "system.clipboard": False,
+        "system.input": False,
         "system.ocr": False,
         "internet.spotify": False,
         "internet.browser": False,

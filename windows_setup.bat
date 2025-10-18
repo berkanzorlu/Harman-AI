@@ -51,6 +51,9 @@ if not defined ELEVENLABS_LANGUAGE (
 if not defined GEMINI_API_KEY (
     set "GEMINI_API_KEY=AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
 )
+if not defined SPOTIFY_CLIENT_ID (
+    echo [UYARI] Spotify API bilgileri ayarlanmadı. Spotify kontrolleri icin SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET ve SPOTIFY_REDIRECT_URI degerlerini ekleyin.
+)
 
 echo.
 echo Harman AI hazir! Lutfen calistirmak istediginiz modu secin:

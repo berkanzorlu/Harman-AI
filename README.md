@@ -12,7 +12,10 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 📊 **Excel Otomasyonu** – `openpyxl` tabanlı hücre ve tablo yazma yardımcıları (`assistant.automation.excel`).
 - 🌐 **Web Otomasyonu** – Resmi siteleri bulup açma, Google araması ve YouTube video açma (`assistant.automation.web`).
 - 🎛️ **Medya Kontrolleri** – Sistem medya tuşlarıyla şarkı oynatma/durdurma ve parça atlama (`assistant.automation.system`).
-- 🔊 **Sesli Etkileşim Arayüzleri** – ElevenLabs Türkçe doğal ses seçimi ve `pyttsx3` yedeği (`assistant.speech`).
+- 🖱️ **Fare & ⌨️ Klavye Komutları** – PyAutoGUI ile fare hareketi, tıklama, kaydırma ve klavye kısayollarını sesle tetikleme (`assistant.automation.system`).
+- 🎶 **Spotify Entegrasyonu** – Spotipy destekli oynat/durdur, sonraki/önceki, favori ekleme ve "ne çalıyor" sorguları (`assistant.automation.spotify`).
+- 🔊 **Sesli Etkileşim Arayüzleri** – ElevenLabs Türkçe doğal ses seçimi, `pyttsx3` yedeği ve duygusal ton seçimi (`assistant.speech`).
+- 🗣️ **Duygu Odaklı Diyalog** – Gemini planlayıcısının ürettiği doğal konuşmalar ve duygusal tepkilerle sohbet hissi (`assistant.voice`).
 - 🤖 **Gemini Planlayıcısı** – Doğal dil komutlarını komut setine dönüştürmek için Google Gemini 2.5 Flash entegrasyonu (`assistant.ai`).
 - 🎵 **Spotify**, 🖼️ **OCR**, 📄 **PDF** gibi isteğe bağlı eklentiler (`assistant.plugins`).
 - 💡 **CLI Deneyimi** – Terminal üzerinden tek komut veya etkileşimli kullanım (`python -m assistant.cli`).
@@ -77,6 +80,11 @@ python -m assistant.cli --interactive
 - `html_bakim C:\\projeler\\bakim-sayfasi`
 - `excel_yaz calisma.xlsx Sheet1 A1 "Merhaba Dünya"`
 - `medya durdur`
+- `fare_hareket 500 300 0.5`
+- `fare_tikla left 2`
+- `klavye_tus ctrl c`
+- `spotify_oynat "Sezen Aksu - Gülümse"`
+- `spotify_necalıyor`
 - `web_resmi "Türkiye Jokey Kulübü resmi sitesi"`
 - `youtube_oynat "Ankara at yarışı"`
 
@@ -92,9 +100,13 @@ Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden geli
    setx ELEVENLABS_API_KEY "2fe2a951418acafdb30a99a3db6aa9abc56efe32cc52cead47dfc394d846f912"
    setx ELEVENLABS_LANGUAGE "tr"
    setx GEMINI_API_KEY "AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
+   setx SPOTIFY_CLIENT_ID "uygulamanızın-client-id"
+   setx SPOTIFY_CLIENT_SECRET "uygulamanızın-client-secret"
+   setx SPOTIFY_REDIRECT_URI "http://localhost:8888/callback"
    ```
 
    > PowerShell yerine Komut İstemi kullanıyorsanız `set ELEVENLABS_API_KEY=...` sözdizimini tercih edin. macOS/Linux tarafında `export ELEVENLABS_API_KEY=...` şeklinde ayarlayabilirsiniz.
+   > Spotify entegrasyonu için değerleri Spotify Geliştirici Konsolu'ndan almanız ve ilk kullanımda tarayıcıdan oturum açmanız gerekir.
 
 2. Mikrofon ve hoparlörünüzün erişilebilir olduğundan emin olun.
 
@@ -106,7 +118,7 @@ Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden geli
 
    Alternatif olarak `windows_setup.bat` betiğinden **[2] Sesli asistan (VOICE)** seçeneğini kullanabilirsiniz.
 
-Asistan açıldığında ElevenLabs üzerinden sizi doğal bir Türkçe sesle karşılar. "Harman" diyerek uyandırabilir, ardından komutunuzu normal konuşma dilinde söyleyebilirsiniz. Gemini planlayıcısı gerektiğinde birden fazla komutu sırayla üretip çalıştırır; Harman istediğiniz web sayfalarını açar, YouTube videolarını başlatır, dosya/klasör oluşturur, medya oynatmayı durdurup devam ettirir veya HTML bakım sayfası hazırlayabilir. Komut üretilemediğinde sohbet ederek yanıt verir. "Harman çıkış" dediğinizde oturum sonlanır.
+Asistan açıldığında ElevenLabs üzerinden sizi doğal bir Türkçe sesle karşılar. "Harman" diyerek uyandırabilir, ardından komutunuzu normal konuşma dilinde söyleyebilirsiniz. Konuşmanız uzun veya duraklamalı olsa bile Harman cümlenizi bitirmenizi bekler. Gemini planlayıcısı gerektiğinde birden fazla komutu sırayla üretip çalıştırır; Harman istediğiniz web sayfalarını açar, YouTube videolarını başlatır, dosya/klasör oluşturur, Spotify'ı yönetir, medya oynatmayı durdurup devam ettirir veya HTML bakım sayfası hazırlayabilir. Komut üretilemediğinde duygunuza göre neşeli, esprili, kararlı ya da empatik bir üslupla sohbet ederek yanıt verir. "Harman çıkış" dediğinizde oturum sonlanır.
 
 > **Sesli çıktı notu:** ElevenLabs entegrasyonu, Türkçe destekleyen bir sesi otomatik seçer ve akıcı konuşma için sesi PCM formatında yayınlar. Bunun çalışabilmesi için `PyAudio` kütüphanesinin yüklü olması ve ses aygıtlarınızın Windows tarafından tanınması gerekir. ElevenLabs yanıt veremezse sistem `pyttsx3` yedek sesine geri döner.
 

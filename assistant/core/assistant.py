@@ -83,7 +83,8 @@ class JarvisAssistant:
     # Bootstrap
     # ------------------------------------------------------------------
     def _bootstrap_default_commands(self) -> None:
-        from assistant.automation import apps, excel, files, system, web
+        from assistant.automation import apps, excel, files, spotify, system, web
+        from assistant.automation.spotify import SpotifyConfigError
 
         def help_handler(_: CommandContext) -> str:
             lines = ["Kullanabileceğiniz komutlar:"]
@@ -187,6 +188,111 @@ class JarvisAssistant:
                 return f"Medya komutu uygulanamadı: {exc}"
             return f"Medya komutu çalıştırıldı: {action}"
 
+        def mouse_move_handler(ctx: CommandContext) -> str:
+            x_text = ctx.get("0")
+            y_text = ctx.get("1")
+            duration_text = ctx.get("2") or "0"
+            if x_text is None or y_text is None:
+                return "Fareyi taşıyabilmek için X ve Y koordinatlarını belirtmelisiniz."
+            try:
+                x_val = float(x_text)
+                y_val = float(y_text)
+                duration_val = float(duration_text)
+            except ValueError:
+                return "Koordinatlar sayısal olmalıdır."
+            try:
+                system.move_mouse(x_val, y_val, duration=duration_val)
+            except RuntimeError as exc:
+                return f"Fare hareket ettirilemedi: {exc}"
+            return f"Fare {x_val}, {y_val} konumuna taşındı."
+
+        def mouse_click_handler(ctx: CommandContext) -> str:
+            button = ctx.get("0") or "left"
+            clicks_text = ctx.get("1") or "1"
+            interval_text = ctx.get("2") or "0"
+            try:
+                clicks = int(clicks_text)
+                interval = float(interval_text)
+            except ValueError:
+                return "Tıklama sayısı ve aralığı sayısal olmalıdır."
+            try:
+                system.click_mouse(button=button, clicks=clicks, interval=interval)
+            except RuntimeError as exc:
+                return f"Fare tıklaması uygulanamadı: {exc}"
+            return f"Fare {button} düğmesiyle {clicks} kez tıklandı."
+
+        def mouse_scroll_handler(ctx: CommandContext) -> str:
+            amount_text = ctx.get("0") or "0"
+            try:
+                amount = int(amount_text)
+            except ValueError:
+                return "Kaydırma miktarı sayısal olmalıdır."
+            try:
+                system.scroll_mouse(amount)
+            except RuntimeError as exc:
+                return f"Kaydırma yapılamadı: {exc}"
+            if amount == 0:
+                return "Kaydırma yapılmadı."
+            direction = "yukarı" if amount > 0 else "aşağı"
+            return f"Fare tekerleği {direction} doğru hareket ettirildi."
+
+        def keyboard_type_handler(ctx: CommandContext) -> str:
+            content = " ".join(_collect_args(ctx))
+            if not content:
+                return "Yazılacak metni belirtmelisiniz."
+            try:
+                system.type_text(content)
+            except RuntimeError as exc:
+                return f"Klavye yazma işlemi başarısız oldu: {exc}"
+            return "Metin klavye üzerinden yazıldı."
+
+        def keyboard_key_handler(ctx: CommandContext) -> str:
+            keys = _collect_args(ctx)
+            if not keys:
+                return "Basılacak tuş veya kısayolları belirtmelisiniz."
+            try:
+                system.press_keys(*keys)
+            except RuntimeError as exc:
+                return f"Klavye kısayolu gönderilemedi: {exc}"
+            return f"{' + '.join(keys)} kombinasyonu gönderildi."
+
+        def spotify_play_handler(ctx: CommandContext) -> str:
+            query = " ".join(_collect_args(ctx)) or None
+            try:
+                return spotify.play(query=query)
+            except (RuntimeError, SpotifyConfigError) as exc:
+                return f"Spotify oynatma başlatılamadı: {exc}"
+
+        def spotify_pause_handler(_: CommandContext) -> str:
+            try:
+                return spotify.pause()
+            except (RuntimeError, SpotifyConfigError) as exc:
+                return f"Spotify duraklatılamadı: {exc}"
+
+        def spotify_next_handler(_: CommandContext) -> str:
+            try:
+                return spotify.next_track()
+            except (RuntimeError, SpotifyConfigError) as exc:
+                return f"Sonraki şarkıya geçilemedi: {exc}"
+
+        def spotify_previous_handler(_: CommandContext) -> str:
+            try:
+                return spotify.previous_track()
+            except (RuntimeError, SpotifyConfigError) as exc:
+                return f"Önceki şarkıya dönülemedi: {exc}"
+
+        def spotify_favorite_handler(_: CommandContext) -> str:
+            try:
+                return spotify.add_current_track_to_favorites()
+            except (RuntimeError, SpotifyConfigError) as exc:
+                return f"Favoriye eklenemedi: {exc}"
+
+        def spotify_now_playing_handler(_: CommandContext) -> str:
+            try:
+                return spotify.what_is_playing()
+            except (RuntimeError, SpotifyConfigError) as exc:
+                return f"Çalan şarkı bilgisi alınamadı: {exc}"
+
         def excel_write_handler(ctx: CommandContext) -> str:
             workbook = ctx.get("0")
             sheet = ctx.get("1", "Sheet1")
@@ -252,11 +358,37 @@ class JarvisAssistant:
                     media_handler,
                     aliases=("medya_kontrol", "media"),
                 ),
+                Command("fare_hareket", "Fare imlecini taşır.", mouse_move_handler, aliases=("mouse_move",)),
+                Command("fare_tikla", "Fare ile tıklama yapar.", mouse_click_handler, aliases=("mouse_click",)),
+                Command("fare_scroll", "Fare tekerleğini kaydırır.", mouse_scroll_handler, aliases=("mouse_scroll",)),
+                Command("klavye_yaz", "Metni klavye ile yazar.", keyboard_type_handler, aliases=("type",)),
+                Command(
+                    "klavye_tus",
+                    "Belirtilen tuş veya kısayolu gönderir.",
+                    keyboard_key_handler,
+                    aliases=("keyboard", "shortcut"),
+                ),
                 Command("excel_yaz", "Excel hücresine değer yazar.", excel_write_handler, aliases=("excel_write",)),
                 Command("web_ac", "Belirtilen siteyi açar.", web_open_handler, aliases=("open_site",)),
                 Command("web_ara", "İnternette arama yapar.", web_search_handler, aliases=("search_web",)),
                 Command("web_resmi", "Resmi siteyi bulup açar.", web_official_handler, aliases=("open_official",)),
                 Command("youtube_oynat", "YouTube'da video arar ve açar.", youtube_play_handler, aliases=("youtube",)),
+                Command("spotify_oynat", "Spotify'da şarkı çalar.", spotify_play_handler, aliases=("spotify_play",)),
+                Command("spotify_dur", "Spotify'ı duraklatır.", spotify_pause_handler, aliases=("spotify_pause",)),
+                Command("spotify_sonraki", "Sonraki şarkıya geçer.", spotify_next_handler, aliases=("spotify_next",)),
+                Command("spotify_onceki", "Önceki şarkıya döner.", spotify_previous_handler, aliases=("spotify_previous",)),
+                Command(
+                    "spotify_favori",
+                    "Çalan şarkıyı favorilere ekler.",
+                    spotify_favorite_handler,
+                    aliases=("spotify_like", "spotify_save"),
+                ),
+                Command(
+                    "spotify_necalıyor",
+                    "Şu an çalan şarkıyı söyler.",
+                    spotify_now_playing_handler,
+                    aliases=("spotify_now", "spotify_info"),
+                ),
             ]
         )
 

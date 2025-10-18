@@ -43,6 +43,16 @@ class SpeechSynthesizer:
     elevenlabs_model: str = "eleven_multilingual_v2"
     _elevenlabs_ready: bool = field(default=False, init=False, repr=False)
     _elevenlabs_voice_id: Optional[str] = field(default=None, init=False, repr=False)
+    _default_turkish_voices: tuple[str, ...] = field(
+        default=(
+            "eleven_turkish_female",
+            "eleven_turkish_male",
+            "melike",
+            "omer",
+        ),
+        init=False,
+        repr=False,
+    )
 
     def speak(self, text: str) -> None:
         if not text:
@@ -76,6 +86,12 @@ class SpeechSynthesizer:
             else:
                 LOGGER.warning("ElevenLabs sesi doğrulanamadı: %s", self.elevenlabs_voice)
                 return False
+        if not self._elevenlabs_voice_id and not self.elevenlabs_voice:
+            # ElevenLabs Türkçe sesleri için bilinen kimliklerden birini deneyin.
+            for candidate in self._default_turkish_voices:
+                if candidate:
+                    self._elevenlabs_voice_id = candidate
+                    break
         if not self._elevenlabs_voice_id and not self.elevenlabs_voice:
             LOGGER.warning("ElevenLabs için uygun bir ses bulunamadı.")
             return False
@@ -184,7 +200,8 @@ class SpeechSynthesizer:
 @dataclass
 class SpeechRecognizer:
     energy_threshold: int = 300
-    pause_threshold: float = 0.8
+    pause_threshold: float = 1.4
+    phrase_time_limit: Optional[int] = 15
 
     def listen(self, timeout: Optional[int] = None) -> str:
         if sr is None:
@@ -194,8 +211,13 @@ class SpeechRecognizer:
         recognizer = sr.Recognizer()
         recognizer.energy_threshold = self.energy_threshold
         recognizer.pause_threshold = self.pause_threshold
+        recognizer.dynamic_energy_threshold = True
         with sr.Microphone() as source:
-            audio = recognizer.listen(source, timeout=timeout)
+            audio = recognizer.listen(
+                source,
+                timeout=timeout,
+                phrase_time_limit=self.phrase_time_limit,
+            )
         try:
             return recognizer.recognize_google(audio, language="tr-TR")
         except sr.UnknownValueError:

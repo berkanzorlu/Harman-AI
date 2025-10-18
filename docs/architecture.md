@@ -16,7 +16,8 @@ assistant/
 │   ├── apps.py           # Windows uygulamalarını açma / kapatma
 │   ├── files.py          # Dosya arama, oluşturma ve şablon yardımcıları
 │   ├── excel.py          # openpyxl tabanlı Excel otomasyonu
-│   ├── system.py         # Pano, ekran görüntüsü ve medya kısayolları
+│   ├── system.py         # Pano, ekran görüntüsü, medya ve fare/klavye kontrolü
+│   ├── spotify.py        # Spotipy ile Spotify oynatma ve favori yönetimi
 │   └── web.py            # Tarayıcı açma, arama ve medya komutları
 ├── speech/
 │   └── speech.py         # pyttsx3 + ElevenLabs ses sentezi ve speech_recognition sarmalayıcıları
@@ -59,7 +60,8 @@ assistant/
 ## Sesli Asistan Entegrasyonu
 
 - `SpeechRecognizer.listen` metodu Google Speech API'yi kullanır; çevrimdışı alternatifler için Vosk gibi kütüphaneler entegre edilebilir.
-- `SpeechSynthesizer.speak`, çevrimdışı senaryolar için `pyttsx3`, çevrimiçi senaryolar için ise otomatik Türkçe ses seçimiyle ElevenLabs TTS üzerinden çıktı üretir.
+- `SpeechSynthesizer.speak`, çevrimdışı senaryolar için `pyttsx3`, çevrimiçi senaryolar için ise otomatik Türkçe ses seçimiyle ElevenLabs TTS üzerinden çıktı üretir ve duygusal ton uygular.
+- Wake-word işleyici, kullanıcı duygusuna göre neşeli/esprili/kararlı yanıtlar oluşturur ve planlayıcıdan gelen talimatları doğal konuşmaya dönüştürür.
 
 ## Gelecek Çalışmalar
 

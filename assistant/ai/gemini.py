@@ -106,8 +106,11 @@ class GeminiPlanner:
             "Desteklenen komutlar: yardim, baglam, uygulama_ac <uygulama>, uygulama_kapat <süreç>, "
             "dosya_ara <aranan> [klasör], dosya_sil <yol>, dosya_kalici_sil <yol>, klasor_olustur <yol>, "
             "dosya_olustur <yol> [icerik], dosya_ekle <yol> <icerik>, html_bakim <klasör>, medya <aksiyon>, "
-            "excel_yaz <dosya> <sayfa> <hücre> <değer>, web_ac <adres>, web_ara <ifade>, web_resmi <ifade>, youtube_oynat <ifade>. "
-            "Komut yoksa doğal bir sohbet yanıtı ver."
+            "fare_hareket <x> <y> [süre], fare_tikla [buton] [adet] [aralık], fare_scroll <miktar>, "
+            "klavye_yaz <metin>, klavye_tus <tuş...>, excel_yaz <dosya> <sayfa> <hücre> <değer>, "
+            "web_ac <adres>, web_ara <ifade>, web_resmi <ifade>, youtube_oynat <ifade>, "
+            "spotify_oynat [şarkı], spotify_dur, spotify_sonraki, spotify_onceki, spotify_favori, spotify_necalıyor. "
+            "Komut yoksa doğal ve duygusal bağ kuran bir sohbet yanıtı ver."
         )
         schema = (
             "JSON çıktısı üret. Örnek:\n"
