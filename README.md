@@ -11,7 +11,7 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 📁 **Akıllı Yol Çözümleme** – "Masaüstü" veya "Belgeler" gibi doğal ifadeleri gerçek kullanıcı klasörlerine dönüştürür.
 - 🪟 **Uygulama Kontrolü** – Windows üzerinde uygulama açma/kapatma (`assistant.automation.apps`).
 - 📊 **Excel Otomasyonu** – `openpyxl` tabanlı hücre ve tablo yazma yardımcıları (`assistant.automation.excel`).
-- 🌐 **Web Otomasyonu** – Resmi siteleri bulup açma, Google araması ve YouTube video açma (`assistant.automation.web`).
+- 🌐 **Web Otomasyonu** – Resmi siteleri bulup açma, Google araması ve doğrudan YouTube arama/videolarını listeleme (`assistant.automation.web`).
 - 🎛️ **Medya & Sistem Kontrolleri** – Medya tuşları, ses seviyesi, yeniden başlatma zamanlayıcısı ve PowerShell komutları (`assistant.automation.system`).
 - 🔈 **Sistem Sesi Yönetimi** – pycaw ile ses seviyesini yüzdelik olarak ayarlama veya artırıp azaltma (`assistant.automation.system`).
 - 🖱️ **Fare & ⌨️ Klavye Komutları** – PyAutoGUI ile fare hareketi, tıklama, kaydırma ve klavye kısayollarını sesle tetikleme (`assistant.automation.system`).
@@ -22,7 +22,7 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🧾 **Log & Debug Modu** – `debug_ac`, `debug_kapat` ve `debug_durum` komutları ayrıntılı logları açıp kapatır; çıktı hem konsola hem de `C:\harman\logs\assistant.log` (veya `harman_data/logs/assistant.log`) dosyasına yazılır.
 - 🗣️ **Konuşma Hafızası** – Önceki diyalogları ve sonuçlarını hatırlayıp “ne konuşmuştuk” gibi sorulara özet verir, kişisel hitap tercihlerinizi saklar (`assistant.learning.conversation`).
 - ⚡ **Gemini Tabanlı Öğrenme** – Bilinmeyen görevlerde Gemini planlayıcısı yeni komut dizileri veya PowerShell talimatları üretip kalıcı hafızaya ekler.
-- 🔊 **Sesli Etkileşim Arayüzleri** – ElevenLabs Türkçe doğal ses seçimi, `pyttsx3` yedeği ve duygusal ton seçimi (`assistant.speech`).
+- 🔊 **Sesli Etkileşim Arayüzleri** – ElevenLabs Türkçe doğal ses seçimi, `pyttsx3` yedeği, barge-in destekli `audio.tts_player` + `audio.mic_vad_monitor` bileşenleri ve duygusal ton seçimi (`assistant.speech`, `assistant.controller`).
 - 🗣️ **Duygu Odaklı Diyalog** – Gemini planlayıcısının ürettiği doğal konuşmalar ve duygusal tepkilerle sohbet hissi (`assistant.voice`).
 - 👁️‍🗨️ **Ekran Analizi & Çeviri** – Anlık ekran görüntüsünü OCR ile okuyup Türkçe'ye çevirebilir, son analizleri tekrar hatırlatır (`assistant.automation.vision`).
 - 👆 **Ekran Üzerinde Hedefleme** – OCR çıktıları veya referans görsellerle eşleşip istenen metin/ikon üzerine tıklayabilir (`assistant.automation.vision`).
@@ -176,13 +176,14 @@ Kendi kendine gelişim için `self_guncelle` komutunu kullanarak küçük Python
 
 Bir görev gerçekten başarısız olursa Harman size "tekrar denememi ister misin?" diye sorar; onayınızla birlikte yeni yollar araştırır, başarılı olursa sonucu kaydeder ve bir dahaki sefere aynı görevi beklemeden gerçekleştirir.
 
-> **Sesli çıktı notu:** ElevenLabs entegrasyonu, Türkçe destekleyen bir sesi otomatik seçer ve akıcı konuşma için MP3 akışlarını tercih eder; Windows'ta `ffmpeg` eksikse otomatik olarak PCM moduna geri döner. Bunun çalışabilmesi için `PyAudio` kütüphanesinin yüklü olması ve ses aygıtlarınızın Windows tarafından tanınması gerekir. Sağlanan ses kimliği 404 döndürürse asistan otomatik olarak erişilebilir başka bir Türkçe sesi dener ve gerekirse varsayılan `21m00Tcm4TlvDq8ikWAM` kimliğine geri döner; tüm denemeler başarısız olursa sistem `pyttsx3` yedek sesine geri döner.
+> **Sesli çıktı notu:** ElevenLabs entegrasyonu, Türkçe destekleyen bir sesi otomatik seçer ve akıcı konuşma için MP3 akışlarını tercih eder; Windows'ta `ffmpeg` eksikse otomatik olarak PCM moduna geri döner. Bunun çalışabilmesi için `PyAudio`, `sounddevice` ve `webrtcvad` kütüphanelerinin yüklü olması ve ses aygıtlarınızın Windows tarafından tanınması gerekir. Sesli yardımcı konuşma sırasında ortamdaki insan sesini algıladığında (barge-in) TTS'i durdurur ve dinlemeye geçer; kısa gürültüler veya klavye sesleri filtrelenir. Sağlanan ses kimliği 404 döndürürse asistan otomatik olarak erişilebilir başka bir Türkçe sesi dener ve gerekirse varsayılan `21m00Tcm4TlvDq8ikWAM` kimliğine geri döner; tüm denemeler başarısız olursa sistem `pyttsx3` yedek sesine geri döner.
 
 ## Mimari Özeti
 
 - `assistant/core`: Komut altyapısı, bağlam yönetimi ve ana asistan sınıfı.
 - `assistant/automation`: Dosya sistemi, uygulama kontrolü, Excel ve sistem düzeyi yardımcılar.
 - `assistant/speech`: Ses tanıma ve ses sentezi için sarmalayıcılar.
+- `audio/`: Barge-in destekli TTS oynatımı ve mikrofon VAD monitörü yardımcıları.
 - `assistant/ai`: Gemini tabanlı planlayıcı bileşenleri.
 - `assistant/plugins`: PDF ve OCR gibi isteğe bağlı modüller.
 - `assistant/cli.py`: Terminal tabanlı deneyim.

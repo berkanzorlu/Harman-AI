@@ -511,10 +511,12 @@ class JarvisAssistant:
             if not args:
                 return "YouTube'da aramak istediğiniz başlığı belirtmelisiniz."
             query = " ".join(args)
-            opened = web.open_youtube_video(query)
-            if opened:
-                return f"YouTube'da {opened} açılıyor."
-            return "YouTube arama sayfası açıldı."
+            search = web.search_youtube(query)
+            if search.results:
+                web.open_url(search.results[0].url)
+                return f"{search.speakable}. İlk sonucu açıyorum."
+            web.open_url(search.search_url)
+            return f"{search.speakable}"
 
         def screen_read_handler(ctx: CommandContext) -> str:
             language = ctx.get("0", "tur+eng")

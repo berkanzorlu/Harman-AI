@@ -10,9 +10,11 @@ import sys
 import time
 import traceback
 import unicodedata
-from typing import Any, Iterable, List, Optional, Sequence, Set, Tuple
+from collections import deque
+from typing import Any, Deque, Iterable, List, Optional, Sequence, Set, Tuple
 
 from assistant.ai import GeminiPlanner, PlannerResult, PlannerUnavailable
+from assistant.controller import VoiceAssistantController
 from assistant.core.assistant import JarvisAssistant, UnknownCommandError
 from assistant.core.context import AssistantContext
 from assistant.learning import ConversationMemory
@@ -233,22 +235,35 @@ def _handle_memory_request(text: str, memory: ConversationMemory) -> Optional[st
 def _ask_retry(
     recognizer: SpeechRecognizer,
     synthesizer: SpeechSynthesizer,
+    controller: Optional[VoiceAssistantController] = None,
     prompt: str = "Bu işlemi başaramadım, tekrar denememi ister misin?",
 ) -> Tuple[bool, Optional[str]]:
-    try:
-        synthesizer.speak(prompt)
-    except SpeechEngineUnavailable as exc:
-        print(f"Ses sentezinde hata: {exc}")
-        print(f"Harman: {prompt}")
+    answer: Optional[str] = None
+    if controller is not None:
+        try:
+            answer = controller.speak_with_barge_in(prompt, listen_timeout=12)
+        except SpeechEngineUnavailable as exc:
+            print(f"Ses sentezinde hata: {exc}")
+            print(f"Harman: {prompt}")
+        else:
+            print(f"Harman: {prompt}")
     else:
-        print(f"Harman: {prompt}")
-    try:
-        answer = recognizer.listen(timeout=12)
-    except SpeechEngineUnavailable:
-        return False, None
-    except Exception as exc:  # pragma: no cover - runtime guard
-        print(f"Dinleme sırasında hata oluştu: {exc}")
-        return False, None
+        try:
+            synthesizer.speak(prompt)
+        except SpeechEngineUnavailable as exc:
+            print(f"Ses sentezinde hata: {exc}")
+            print(f"Harman: {prompt}")
+        else:
+            print(f"Harman: {prompt}")
+
+    if answer is None:
+        try:
+            answer = recognizer.listen(timeout=12)
+        except SpeechEngineUnavailable:
+            return False, None
+        except Exception as exc:  # pragma: no cover - runtime guard
+            print(f"Dinleme sırasında hata oluştu: {exc}")
+            return False, None
     answer = answer.strip()
     if answer:
         print(f"Kullanıcı: {answer}")
@@ -340,6 +355,7 @@ def run_voice_assistant() -> int:
         elevenlabs_voice_id=os.getenv("ELEVENLABS_VOICE_ID") or None,
         elevenlabs_language=os.getenv("ELEVENLABS_LANGUAGE", "tr"),
     )
+    controller = VoiceAssistantController(synthesizer, recognizer)
 
     knowledge_store = getattr(assistant, "knowledge", None)
     wake_words = _load_wake_words(knowledge_store)
@@ -359,18 +375,45 @@ def run_voice_assistant() -> int:
         greeting = f"Merhaba, ben Harman. Sadece {wake_prompt} diyerek beni uyandırabilirsin."
     else:
         greeting = f"Merhaba, ben Harman. {wake_prompt} diyerek beni uyandırabilirsin."
+    pending_inputs: Deque[str] = deque()
+
+    def _enqueue_input(text: Optional[str]) -> None:
+        if not text:
+            return
+        stripped = text.strip()
+        if not stripped:
+            return
+        print(f"Kullanıcı: {stripped}")
+        pending_inputs.appendleft(stripped)
+
+    def _speak_and_capture(message: str, *, timeout: int = 20) -> None:
+        try:
+            captured = controller.speak_with_barge_in(message, listen_timeout=timeout)
+        except SpeechEngineUnavailable as exc:
+            print(f"Ses sentezi devreye alınamadı: {exc}")
+            print(f"Harman: {message}")
+            return
+        print(f"Harman: {message}")
+        _enqueue_input(captured)
+
     try:
-        synthesizer.speak(greeting)
+        captured = controller.speak_with_barge_in(greeting, listen_timeout=8)
     except SpeechEngineUnavailable as exc:
         print(f"Ses sentezi devreye alınamadı: {exc}")
         return 1
 
     print(greeting)
+    _enqueue_input(captured)
     print(f"Dinleme başlatıldı. Çıkmak için Ctrl+C veya '{exit_hint} çıkış' deyin.")
 
     while True:
         try:
-            heard = recognizer.listen(timeout=20)
+            if pending_inputs:
+                heard = pending_inputs.popleft()
+                from_queue = True
+            else:
+                heard = recognizer.listen(timeout=20)
+                from_queue = False
         except SpeechEngineUnavailable as exc:
             print(f"Mikrofon erişimi sağlanamadı: {exc}")
             return 1
@@ -386,7 +429,8 @@ def run_voice_assistant() -> int:
         heard = heard.strip()
         if not heard:
             continue
-        print(f"Kullanıcı: {heard}")
+        if not from_queue:
+            print(f"Kullanıcı: {heard}")
 
         command_text, activated = _strip_wake_word(heard, wake_words)
         if activated:
@@ -399,8 +443,7 @@ def run_voice_assistant() -> int:
 
         if not command_text:
             acknowledgement = _style_reply("Evet, dinliyorum.", _detect_emotion(heard))
-            synthesizer.speak(acknowledgement)
-            print(f"Harman: {acknowledgement}")
+            _speak_and_capture(acknowledgement)
             last_interaction = time.time()
             continue
 
@@ -416,8 +459,7 @@ def run_voice_assistant() -> int:
                     f"Artık {wake_prompt} diyerek beni çağırabilirsin.",
                     _detect_emotion(command_text),
                 )
-                synthesizer.speak(acknowledgement)
-                print(f"Harman: {acknowledgement}")
+                _speak_and_capture(acknowledgement)
                 print(f"[BILGI] Güncel uyandırma kelimeleri: {wake_prompt}")
                 last_interaction = time.time()
                 conversation_active = True
@@ -426,8 +468,7 @@ def run_voice_assistant() -> int:
         lowered_command = command_text.lower()
         if lowered_command in {"", "çık", "çıkış", "kapat", "görüşürüz"}:
             farewell = "Görüşmek üzere!"
-            synthesizer.speak(farewell)
-            print(f"Harman: {farewell}")
+            _speak_and_capture(farewell)
             return 0
 
         plan: PlannerResult | None = None
@@ -467,7 +508,7 @@ def run_voice_assistant() -> int:
                     response_success = response.success
 
         if memory_reply is None and not response_success:
-            retry, retry_answer = _ask_retry(recognizer, synthesizer)
+            retry, retry_answer = _ask_retry(recognizer, synthesizer, controller)
             last_interaction = time.time()
             conversation_active = True
             if retry:
@@ -489,12 +530,7 @@ def run_voice_assistant() -> int:
             command_feedback = _smalltalk_reply(command_text)
 
         reply = _compose_reply(plan, command_feedback, command_text)
-        try:
-            synthesizer.speak(reply)
-        except SpeechEngineUnavailable as exc:
-            print(f"Ses sentezinde hata: {exc}")
-            return 1
-        print(f"Harman: {reply}")
+        _speak_and_capture(reply)
         metadata = {
             "status": "success" if response_success else "failed",
             "wake_word": "true" if activated else "false",

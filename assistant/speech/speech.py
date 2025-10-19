@@ -6,6 +6,7 @@ import contextlib
 import io
 import logging
 import re
+import threading
 from dataclasses import dataclass, field
 from typing import Iterable, Iterator, Optional
 
@@ -26,10 +27,8 @@ except ImportError:  # pragma: no cover - optional dependency
 
 try:  # pragma: no cover - optional dependency
     from pydub import AudioSegment
-    from pydub.playback import play as play_audio_segment
 except ImportError:  # pragma: no cover - optional dependency
     AudioSegment = None  # type: ignore
-    play_audio_segment = None  # type: ignore
 
 try:  # pragma: no cover - optional dependency
     import pyaudio
@@ -44,6 +43,30 @@ except ImportError:  # pragma: no cover - optional dependency
 
 
 LOGGER = logging.getLogger(__name__)
+
+_URL_PATTERN = re.compile(
+    r"(https?://\S+|www\.\S+|\b[\w-]+\.(?:com|net|org)\S*|youtu\.be/\S+)",
+    re.IGNORECASE,
+)
+
+
+def clean_text_for_tts(text: str) -> str:
+    """Remove noisy URL fragments before the text reaches the TTS engine."""
+
+    if not text:
+        return ""
+
+    def _replace(match: re.Match[str]) -> str:
+        token = match.group(0).lower()
+        if "youtube" in token:
+            return " bir YouTube bağlantısı "
+        return " bir bağlantı "
+
+    cleaned = _URL_PATTERN.sub(_replace, text)
+    cleaned = re.sub(r"\b(?:https?|www|youtu\.be)\b", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\.(?:com|net|org)\b", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned
 
 
 def _prepend_chunk(first: bytes, iterator: Iterator[bytes]) -> Iterator[bytes]:
@@ -88,22 +111,51 @@ class SpeechSynthesizer:
         default=None, init=False, repr=False
     )
     _elevenlabs_disabled_logged: bool = field(default=False, init=False, repr=False)
+    _stop_event: threading.Event = field(default_factory=threading.Event, init=False, repr=False)
+    _engine_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
+    _active_engine: Optional[object] = field(default=None, init=False, repr=False)
 
-    def speak(self, text: str) -> None:
+    def speak(self, text: str, stop_signal: Optional[threading.Event] = None) -> None:
         if not text:
             return
-        if self._ensure_elevenlabs():
-            if self._speak_with_elevenlabs(text):
-                return
-        if pyttsx3 is None:
-            raise SpeechEngineUnavailable("pyttsx3 kütüphanesi eksik. `pip install pyttsx3` komutunu çalıştırın.")
-        engine = pyttsx3.init()
-        if self.voice is not None:
-            engine.setProperty("voice", self.voice)
-        if self.rate is not None:
-            engine.setProperty("rate", self.rate)
-        engine.say(text)
-        engine.runAndWait()
+        clean_text = clean_text_for_tts(text)
+        if not clean_text:
+            clean_text = "Bir bağlantı paylaşıldı."
+        signal = stop_signal or self._stop_event
+        signal.clear()
+        try:
+            if self._ensure_elevenlabs():
+                if self._speak_with_elevenlabs(clean_text, stop_signal=signal):
+                    return
+            if pyttsx3 is None:
+                raise SpeechEngineUnavailable(
+                    "pyttsx3 kütüphanesi eksik. `pip install pyttsx3` komutunu çalıştırın."
+                )
+            engine = pyttsx3.init()
+            with self._engine_lock:
+                self._active_engine = engine
+            if self.voice is not None:
+                engine.setProperty("voice", self.voice)
+            if self.rate is not None:
+                engine.setProperty("rate", self.rate)
+            engine.say(clean_text)
+            try:
+                engine.runAndWait()
+            finally:
+                with self._engine_lock:
+                    self._active_engine = None
+        finally:
+            signal.clear()
+
+    def stop(self) -> None:
+        """Request the currently playing speech to stop immediately."""
+
+        self._stop_event.set()
+        with self._engine_lock:
+            engine = self._active_engine
+        if engine is not None:
+            with contextlib.suppress(Exception):
+                engine.stop()
 
     def _ensure_elevenlabs(self) -> bool:
         if self._elevenlabs_ready:
@@ -163,13 +215,15 @@ class SpeechSynthesizer:
         self._elevenlabs_disabled_logged = False
         return True
 
-    def _speak_with_elevenlabs(self, text: str) -> bool:
+    def _speak_with_elevenlabs(
+        self, text: str, stop_signal: Optional[threading.Event] = None
+    ) -> bool:
         if not self._elevenlabs_ready or requests is None:
             return False
         voice_id = self._elevenlabs_voice_id
         if not voice_id:
             return False
-        use_mp3 = self._prefer_mp3 and AudioSegment is not None and play_audio_segment is not None
+        use_mp3 = self._prefer_mp3 and AudioSegment is not None
         headers = {
             "xi-api-key": self.elevenlabs_api_key or "",
             "Accept": "audio/mpeg" if use_mp3 else "application/octet-stream",
@@ -224,7 +278,7 @@ class SpeechSynthesizer:
                     return False
                 if use_mp3:
                     data = first_chunk + b"".join(iterator)
-                    played = self._play_mp3_stream(data)
+                    played = self._play_mp3_stream(data, stop_signal=stop_signal)
                     if played:
                         return True
                     if self._prefer_mp3:
@@ -233,7 +287,9 @@ class SpeechSynthesizer:
                             "ElevenLabs MP3 oynatma başarısız oldu, PCM formatına geri dönülüyor."
                         )
                     return self._speak_with_elevenlabs(text)
-                return self._play_pcm_stream(_prepend_chunk(first_chunk, iterator))
+                return self._play_pcm_stream(
+                    _prepend_chunk(first_chunk, iterator), stop_signal=stop_signal
+                )
         except Exception as exc:  # pragma: no cover - runtime guard
             status = getattr(getattr(exc, "response", None), "status_code", None)
             if status == 404:
@@ -407,7 +463,13 @@ class SpeechSynthesizer:
                         LOGGER.info("ElevenLabs dil eşleşmesiyle ses seçildi: %s (%s)", name, voice_id)
                         return
 
-    def _play_pcm_stream(self, stream: Iterable[bytes]) -> bool:
+    def _play_pcm_stream(
+        self,
+        stream: Iterable[bytes],
+        stop_signal: Optional[threading.Event] = None,
+        sample_rate: int = 44100,
+        channels: int = 1,
+    ) -> bool:
         if pyaudio is None:
             LOGGER.warning("PyAudio bulunamadı, ElevenLabs sesi çalınamadı.")
             return False
@@ -416,13 +478,15 @@ class SpeechSynthesizer:
         try:
             player = pa.open(
                 format=pyaudio.paInt16,
-                channels=1,
-                rate=44100,
+                channels=channels,
+                rate=sample_rate,
                 output=True,
                 frames_per_buffer=2048,
             )
             try:
                 for chunk in stream:
+                    if stop_signal is not None and stop_signal.is_set():
+                        break
                     if not chunk:
                         continue
                     buffer.extend(chunk)
@@ -431,7 +495,7 @@ class SpeechSynthesizer:
                         data = bytes(buffer[:usable])
                         player.write(data, exception_on_underflow=False)
                         del buffer[:usable]
-                if buffer:
+                if buffer and (stop_signal is None or not stop_signal.is_set()):
                     if len(buffer) % 2:
                         buffer.append(0)
                     player.write(bytes(buffer), exception_on_underflow=False)
@@ -445,11 +509,13 @@ class SpeechSynthesizer:
                 pa.terminate()
         return True
 
-    def _play_mp3_stream(self, data: bytes) -> bool:
+    def _play_mp3_stream(
+        self, data: bytes, stop_signal: Optional[threading.Event] = None
+    ) -> bool:
         if not data:
             LOGGER.warning("ElevenLabs MP3 verisi boş döndü.")
             return False
-        if AudioSegment is None or play_audio_segment is None:
+        if AudioSegment is None:
             LOGGER.warning(
                 "pydub bulunamadı, ElevenLabs MP3 çıktısı çalınamadı. pyttsx3'e geri dönülüyor."
             )
@@ -465,18 +531,14 @@ class SpeechSynthesizer:
         except Exception as exc:  # pragma: no cover - runtime guard
             LOGGER.warning("ElevenLabs MP3 verisi çözümlenemedi: %s", exc)
             return False
-        try:
-            play_audio_segment(segment)
-        except FileNotFoundError as exc:  # pragma: no cover - runtime guard
-            LOGGER.warning(
-                "pydub MP3 oynatımı için gerekli ffmpeg/ffprobe bulunamadı: %s", exc
-            )
-            self._prefer_mp3 = False
+        pcm = segment.set_frame_rate(44100).set_channels(1).set_sample_width(2)
+        raw = pcm.raw_data
+        if not raw:
+            LOGGER.warning("ElevenLabs MP3 akışı boş görünüyor.")
             return False
-        except Exception as exc:  # pragma: no cover - runtime guard
-            LOGGER.warning("ElevenLabs MP3 oynatımı başarısız oldu: %s", exc)
-            return False
-        return True
+        chunk_size = 4096
+        chunks = (raw[index : index + chunk_size] for index in range(0, len(raw), chunk_size))
+        return self._play_pcm_stream(chunks, stop_signal=stop_signal, sample_rate=pcm.frame_rate)
 
 
 @dataclass
@@ -524,5 +586,10 @@ class SpeechRecognizer:
             return ""
 
 
-__all__ = ["SpeechSynthesizer", "SpeechRecognizer", "SpeechEngineUnavailable"]
+__all__ = [
+    "SpeechSynthesizer",
+    "SpeechRecognizer",
+    "SpeechEngineUnavailable",
+    "clean_text_for_tts",
+]
 

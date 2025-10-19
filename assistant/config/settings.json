@@ -17,5 +17,13 @@
   "api_keys": {
     "gemini": "YOUR_GEMINI_API_KEY"
   },
+  "audio": {
+    "vad": {
+      "sample_rate": 16000,
+      "frame_ms": 20,
+      "min_speech_duration_ms": 120,
+      "mode": 2
+    }
+  },
   "storage_path": "C:/harman"
 }
