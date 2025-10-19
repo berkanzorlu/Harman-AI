@@ -1,0 +1,21 @@
+{
+  "module_repository": {
+    "manifest_url": "https://example.com/harman/modules.json"
+  },
+  "sandbox": {
+    "enabled": true
+  },
+  "permissions": {
+    "blocked_imports": ["os", "subprocess"],
+    "blocked_calls": ["eval", "exec"]
+  },
+  "module_permissions": {
+    "system_control": {"enabled": true},
+    "file_search": {"enabled": true},
+    "screen_brightness": {"enabled": true}
+  },
+  "api_keys": {
+    "gemini": "YOUR_GEMINI_API_KEY"
+  },
+  "storage_path": "C:/harman"
+}
