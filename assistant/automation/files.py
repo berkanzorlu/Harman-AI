@@ -329,9 +329,12 @@ def resolve_path(path: str) -> Path:
     candidate = _strip_concatenated_suffix(candidate)
     candidate = _repair_concatenated_parts(candidate)
     try:
-        return candidate.resolve()
+        resolved = candidate.resolve()
     except FileNotFoundError:  # pragma: no cover - path may not exist yet
-        return candidate
+        resolved = candidate
+    resolved = _strip_concatenated_suffix(resolved)
+    resolved = _repair_concatenated_parts(resolved)
+    return resolved
 
 
 def create_directory(path: str) -> Path:

@@ -83,6 +83,7 @@ class SpeechSynthesizer:
     )
     _elevenlabs_catalog: list[dict] | None = field(default=None, init=False, repr=False)
     _failed_voice_ids: set[str] = field(default_factory=set, init=False, repr=False)
+    _prefer_mp3: bool = field(default=True, init=False, repr=False)
 
     def speak(self, text: str) -> None:
         if not text:
@@ -154,7 +155,7 @@ class SpeechSynthesizer:
         voice_id = self._elevenlabs_voice_id
         if not voice_id:
             return False
-        use_mp3 = AudioSegment is not None and play_audio_segment is not None
+        use_mp3 = self._prefer_mp3 and AudioSegment is not None and play_audio_segment is not None
         headers = {
             "xi-api-key": self.elevenlabs_api_key or "",
             "Accept": "audio/mpeg" if use_mp3 else "application/octet-stream",
@@ -205,7 +206,16 @@ class SpeechSynthesizer:
                     return False
                 if use_mp3:
                     data = first_chunk + b"".join(iterator)
-                    return self._play_mp3_stream(data)
+                    played = self._play_mp3_stream(data)
+                    if played:
+                        return True
+                    if self._prefer_mp3:
+                        self._prefer_mp3 = False
+                        LOGGER.info(
+                            "ElevenLabs MP3 oynatma başarısız oldu, PCM formatına geri dönülüyor."
+                        )
+                        return self._speak_with_elevenlabs(text)
+                    return False
                 return self._play_pcm_stream(_prepend_chunk(first_chunk, iterator))
         except Exception as exc:  # pragma: no cover - runtime guard
             status = getattr(getattr(exc, "response", None), "status_code", None)
@@ -387,11 +397,23 @@ class SpeechSynthesizer:
             return False
         try:
             segment = AudioSegment.from_file(io.BytesIO(data), format="mp3")
+        except FileNotFoundError as exc:  # pragma: no cover - runtime guard
+            LOGGER.warning(
+                "pydub MP3 oynatımı için gerekli ffmpeg/ffprobe bulunamadı: %s", exc
+            )
+            self._prefer_mp3 = False
+            return False
         except Exception as exc:  # pragma: no cover - runtime guard
             LOGGER.warning("ElevenLabs MP3 verisi çözümlenemedi: %s", exc)
             return False
         try:
             play_audio_segment(segment)
+        except FileNotFoundError as exc:  # pragma: no cover - runtime guard
+            LOGGER.warning(
+                "pydub MP3 oynatımı için gerekli ffmpeg/ffprobe bulunamadı: %s", exc
+            )
+            self._prefer_mp3 = False
+            return False
         except Exception as exc:  # pragma: no cover - runtime guard
             LOGGER.warning("ElevenLabs MP3 oynatımı başarısız oldu: %s", exc)
             return False
