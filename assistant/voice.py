@@ -466,7 +466,7 @@ def run_voice_assistant() -> int:
                     command_feedback = response.text
                     response_success = response.success
 
-        if memory_reply is None and (command_feedback is None or not response_success):
+        if memory_reply is None and not response_success:
             retry, retry_answer = _ask_retry(recognizer, synthesizer)
             last_interaction = time.time()
             conversation_active = True

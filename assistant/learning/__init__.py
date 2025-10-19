@@ -2,10 +2,12 @@
 
 from .conversation import ConversationEntry, ConversationMemory
 from .knowledge import KnowledgeStore, LearningManager
+from .self_update import SelfUpdateWorkspace
 
 __all__ = [
     "KnowledgeStore",
     "LearningManager",
     "ConversationMemory",
     "ConversationEntry",
+    "SelfUpdateWorkspace",
 ]

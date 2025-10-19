@@ -3,7 +3,7 @@
 from .ai import GeminiPlanner, LearningPlan, PlannerResult, PlannerUnavailable
 from .core.assistant import JarvisAssistant, AssistantResponse, UnknownCommandError
 from .core.context import AssistantContext
-from .learning import ConversationMemory, KnowledgeStore, LearningManager
+from .learning import ConversationMemory, KnowledgeStore, LearningManager, SelfUpdateWorkspace
 
 
 def run_voice_assistant() -> int:
@@ -30,6 +30,7 @@ __all__ = [
     "PlannerUnavailable",
     "KnowledgeStore",
     "LearningManager",
+    "SelfUpdateWorkspace",
     "ConversationMemory",
     "run_voice_assistant",
 ]

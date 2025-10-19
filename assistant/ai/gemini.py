@@ -154,7 +154,8 @@ class GeminiPlanner:
             "fare_hareket <x> <y> [süre], fare_tikla [buton] [adet] [aralık], fare_scroll <miktar>, "
             "klavye_yaz <metin>, klavye_tus <tuş...>, excel_yaz <dosya> <sayfa> <hücre> <değer>, "
             "web_ac <adres>, web_ara <ifade>, web_resmi <ifade>, youtube_oynat <ifade>, ekran_tikla <hedef>, "
-            "spotify_oynat [şarkı], spotify_dur, spotify_sonraki, spotify_onceki, spotify_favori, spotify_necalıyor. "
+            "spotify_oynat [şarkı], spotify_dur, spotify_sonraki, spotify_onceki, spotify_favori, spotify_necalıyor, "
+            "self_guncelle <ad> <python_kodu>. "
             "Komut yoksa doğal ve duygusal bağ kuran bir sohbet yanıtı ver."
         )
         schema = (

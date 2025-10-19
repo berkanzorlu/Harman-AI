@@ -22,7 +22,8 @@ assistant/
 │   └── web.py            # Tarayıcı açma, arama ve medya komutları
 ├── learning/
 │   ├── conversation.py   # Konuşmaları ve kullanıcı tercihlerinin hafızası
-│   └── knowledge.py      # Kalıcı bilgi deposu ve öğrenme yöneticisi
+│   ├── knowledge.py      # Kalıcı bilgi deposu ve öğrenme yöneticisi
+│   └── self_update.py    # Kendini geliştirme parçacıklarını saklayan çalışma alanı
 ├── speech/
 │   └── speech.py         # pyttsx3 + ElevenLabs ses sentezi ve speech_recognition sarmalayıcıları
 ├── plugins/
@@ -72,6 +73,7 @@ assistant/
 
 - `KnowledgeStore`, `~/.harman/knowledge.json` dosyasında komutlara dair çözümleri, öğrenilmiş makroları ve kullanıcı tercihlerini (ör. özel uyandırma kelimeleri) saklar.
 - `LearningManager`, komut çalışmadan önce daha önce bulunan yolları dener; başarısızlık durumunda `automation.apps.find_application_candidates` fonksiyonu ile Start Menu ve Program Files dizinlerini tarar ve Gemini planlayıcısını kullanarak yeni komut dizileri veya `powershell` talimatları üretir.
+- `SelfUpdateWorkspace`, `~/.harman/self-updates` altında saklanan Python parçacıklarını yükleyerek Harman'ın kendi komut kayıtlarını ve davranışlarını dinamik olarak güncellemesine izin verir; `self_guncelle` komutu bu çalışma alanına yeni kod ekler.
 - Yeni bir çözüm bulunduğunda, tekrar kullanabilmek için depoya kaydedilir ve kullanıcıya öğrenildiği bildirilir.
 
 ## Gelecek Çalışmalar

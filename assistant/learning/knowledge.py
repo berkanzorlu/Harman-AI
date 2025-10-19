@@ -82,6 +82,12 @@ class KnowledgeStore:
         bucket = self._domain(domain)
         return bucket.get(self._normalise(key))
 
+    def items(self, domain: str) -> Dict[str, dict]:
+        """Return a shallow copy of all entries stored for a domain."""
+
+        bucket = self._domain(domain)
+        return {key: dict(value) for key, value in bucket.items()}
+
 
 @dataclass
 class LearningManager:

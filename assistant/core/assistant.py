@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional, cast
 
-from assistant.learning import KnowledgeStore, LearningManager
+from assistant.learning import KnowledgeStore, LearningManager, SelfUpdateWorkspace
 
 from .command import Command, CommandContext, CommandRegistry
 from .context import AssistantContext
@@ -42,12 +42,18 @@ class JarvisAssistant:
         context: Optional[AssistantContext] = None,
         knowledge_store: Optional[KnowledgeStore] = None,
         learning_manager: Optional[LearningManager] = None,
+        self_update_workspace: Optional[SelfUpdateWorkspace] = None,
     ) -> None:
         self.context = context or AssistantContext()
         self.registry = CommandRegistry()
         self.knowledge = knowledge_store or KnowledgeStore()
         self.learning = learning_manager or LearningManager(self.knowledge)
+        self.self_updates = self_update_workspace or SelfUpdateWorkspace(self.knowledge)
         self._bootstrap_default_commands()
+        try:
+            self.self_updates.apply_all(self)
+        except Exception:  # pragma: no cover - defensive guard
+            pass
 
     # ------------------------------------------------------------------
     # Registration
@@ -99,6 +105,7 @@ class JarvisAssistant:
             context.with_param(str(index), argument)
         context.data["knowledge_store"] = self.knowledge
         context.data["learning_manager"] = self.learning
+        context.data["self_updates"] = self.self_updates
 
         try:
             result = command.handler(context)
@@ -504,6 +511,22 @@ class JarvisAssistant:
             pretty_mode = "metin" if mode == "text" else "görsel"
             return f"{pretty_mode.capitalize()} eşleşmesi ({x}, {y}) noktasına tıklandı."
 
+        def self_update_handler(ctx: CommandContext) -> str:
+            name = ctx.get("0")
+            if not name:
+                return "Güncelleme adı belirtmelisiniz."
+            code_tokens = _collect_args(ctx, 1)
+            if not code_tokens:
+                return "Güncelleme kodunu belirtmelisiniz."
+            workspace = getattr(self, "self_updates", None)
+            if workspace is None:
+                raise CommandFailed("Kendi kendini geliştirme alanı hazır değil.")
+            code = " ".join(code_tokens)
+            try:
+                return workspace.record_update(name, code, assistant=self)
+            except Exception as exc:  # pragma: no cover - runtime guard
+                raise CommandFailed(f"Güncelleme uygulanamadı: {exc}") from exc
+
         self.register_many(
             [
                 Command("yardim", "Komut listesini gösterir.", help_handler, aliases=("help",)),
@@ -517,6 +540,12 @@ class JarvisAssistant:
                 Command("dosya_olustur", "Yeni bir dosya oluşturur.", file_create_handler, aliases=("touch",)),
                 Command("dosya_ekle", "Dosyanın sonuna metin ekler.", file_append_handler, aliases=("append",)),
                 Command("html_bakim", "Bakım sayfası şablonu oluşturur.", html_scaffold_handler, aliases=("maintenance_site",)),
+                Command(
+                    "self_guncelle",
+                    "Harman'ın kendini geliştirmesi için kod parçacığı uygular.",
+                    self_update_handler,
+                    aliases=("self_update",),
+                ),
                 Command(
                     "medya",
                     "Sistem medya tuşlarını tetikler.",

@@ -17,6 +17,7 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🖱️ **Fare & ⌨️ Klavye Komutları** – PyAutoGUI ile fare hareketi, tıklama, kaydırma ve klavye kısayollarını sesle tetikleme (`assistant.automation.system`).
 - 🎶 **Spotify Entegrasyonu** – Masaüstü uygulamasını yerel kısayollarla açar, oynatır/durdurur, parça atlar, favori ekler ve çalan şarkıyı öğrenmeye çalışır (`assistant.automation.spotify`).
 - 🧠 **Öğrenen Hafıza** – Başarısız komutlarda uygulama yollarını veya çok adımlı çözümleri keşfeder; yeni komut dizilerini ve kullanıcı tercihlerini `~/.harman/knowledge.json` içinde saklar (`assistant.learning`).
+- 🧪 **Kendini Geliştirme Atölyesi** – `self_guncelle` komutu ile Harman kendi kod tabanına Python parçacıkları uygulayabilir, güncellemeleri `~/.harman/self-updates` dizinine kaydedip her başlangıçta yeniden yükler.
 - 🗣️ **Konuşma Hafızası** – Önceki diyalogları ve sonuçlarını hatırlayıp “ne konuşmuştuk” gibi sorulara özet verir, kişisel hitap tercihlerinizi saklar (`assistant.learning.conversation`).
 - ⚡ **Gemini Tabanlı Öğrenme** – Bilinmeyen görevlerde Gemini planlayıcısı yeni komut dizileri veya PowerShell talimatları üretip kalıcı hafızaya ekler.
 - 🔊 **Sesli Etkileşim Arayüzleri** – ElevenLabs Türkçe doğal ses seçimi, `pyttsx3` yedeği ve duygusal ton seçimi (`assistant.speech`).
@@ -103,6 +104,7 @@ python -m assistant.cli --interactive
 - `ekran_oku`
 - `ekran_cevir en`
 - `ekran_son`
+- `self_guncelle "fare iyilestirme" "def apply(assistant): ..."`
 
 `medya` komutu aşağıdaki eylemleri kabul eder: `oynat`, `durdur`, `duraklat`, `sonraki`, `onceki`, `sesi_artir`, `sesi_azalt`, `sessiz`.
 
@@ -145,7 +147,9 @@ Harman bir komutu yerine getiremediğinde (örneğin "Epic Games" uygulamasını
 
 Konuşmalarınız da aynı hafızaya kaydedildiği için "daha önce ne konuşmuştuk" gibi sorulara Harman son diyalogların özetini vererek yanıt verebilir. Ekranda açık olan içerikleri anlaması gerekiyorsa `ekran_oku` ile OCR sonuçlarını okuyabilir, `ekran_cevir` komutuyla görüntüdeki metni Türkçe'ye çevirebilir, `ekran_son` ile de en son analiz ettiği içeriği tekrar hatırlatabilir. İhtiyaç halinde `ekran_tikla` komutuyla belirttiğiniz metni (veya dosya yolunu verdiğiniz bir görseli) bulur ve otomatik olarak üzerine tıklar. Bu komutlar Google'ın çeviri servisinden yararlandığı için aktif bir internet bağlantısı gerektirir.
 
-Bir görev başarısız olursa Harman size "tekrar denememi ister misin?" diye sorar; onayınızla birlikte yeni yollar araştırır, başarılı olursa sonucu kaydeder ve bir dahaki sefere aynı görevi beklemeden gerçekleştirir.
+Kendi kendine gelişim için `self_guncelle` komutunu kullanarak küçük Python parçacıkları kaydedebilirsiniz. Harman bu parçacıkları `~/.harman/self-updates` dizinine yazar, komutu aldığında çalıştırır ve her yeni oturum açılışında tekrar uygular. Kodunuz içinde `def apply(assistant): ...` fonksiyonu tanımlarsanız Harman bu fonksiyonu çağırarak yeni komutlar kaydedebilir veya mevcut davranışlarını güncelleyebilir.
+
+Bir görev gerçekten başarısız olursa Harman size "tekrar denememi ister misin?" diye sorar; onayınızla birlikte yeni yollar araştırır, başarılı olursa sonucu kaydeder ve bir dahaki sefere aynı görevi beklemeden gerçekleştirir.
 
 > **Sesli çıktı notu:** ElevenLabs entegrasyonu, Türkçe destekleyen bir sesi otomatik seçer ve akıcı konuşma için sesi PCM formatında yayınlar. Bunun çalışabilmesi için `PyAudio` kütüphanesinin yüklü olması ve ses aygıtlarınızın Windows tarafından tanınması gerekir. Sağlanan ses kimliği 404 döndürürse asistan otomatik olarak erişilebilir başka bir Türkçe sesi dener ve gerekirse varsayılan `21m00Tcm4TlvDq8ikWAM` kimliğine geri döner; tüm denemeler başarısız olursa sistem `pyttsx3` yedek sesine geri döner.
 
