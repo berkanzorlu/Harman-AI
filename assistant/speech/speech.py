@@ -214,8 +214,7 @@ class SpeechSynthesizer:
                         LOGGER.info(
                             "ElevenLabs MP3 oynatma başarısız oldu, PCM formatına geri dönülüyor."
                         )
-                        return self._speak_with_elevenlabs(text)
-                    return False
+                    return self._speak_with_elevenlabs(text)
                 return self._play_pcm_stream(_prepend_chunk(first_chunk, iterator))
         except Exception as exc:  # pragma: no cover - runtime guard
             status = getattr(getattr(exc, "response", None), "status_code", None)
