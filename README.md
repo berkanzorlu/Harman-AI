@@ -23,6 +23,7 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🗣️ **Konuşma Hafızası** – Önceki diyalogları ve sonuçlarını hatırlayıp “ne konuşmuştuk” gibi sorulara özet verir, kişisel hitap tercihlerinizi saklar (`assistant.learning.conversation`).
 - ⚡ **Gemini Tabanlı Öğrenme** – Bilinmeyen görevlerde Gemini planlayıcısı yeni komut dizileri veya PowerShell talimatları üretip kalıcı hafızaya ekler.
 - 🔊 **Sesli Etkileşim Arayüzleri** – ElevenLabs Türkçe doğal ses seçimi, `pyttsx3` yedeği, barge-in destekli `audio.tts_player` + `audio.mic_vad_monitor` bileşenleri ve duygusal ton seçimi (`assistant.speech`, `assistant.controller`).
+- 🧰 **Ses Modunda Oto-Gelişim Motoru** – Sesli oturumlar sırasında kaynak kodu tarayıp başarısız komutlardan ders çıkarır, gerekirse yeni yardımcı modüller üretir ve sürüm numarasını günceller (`assistant/self_improvement_engine.py`).
 - 🗣️ **Duygu Odaklı Diyalog** – Gemini planlayıcısının ürettiği doğal konuşmalar ve duygusal tepkilerle sohbet hissi (`assistant.voice`).
 - 👁️‍🗨️ **Ekran Analizi & Çeviri** – Anlık ekran görüntüsünü OCR ile okuyup Türkçe'ye çevirebilir, son analizleri tekrar hatırlatır (`assistant.automation.vision`).
 - 👆 **Ekran Üzerinde Hedefleme** – OCR çıktıları veya referans görsellerle eşleşip istenen metin/ikon üzerine tıklayabilir (`assistant.automation.vision`).
@@ -30,6 +31,14 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🤖 **Gemini Planlayıcısı** – Doğal dil komutlarını komut setine dönüştürmek için Google Gemini 2.5 Flash entegrasyonu (`assistant.ai`).
 - 🖼️ **OCR** ve 📄 **PDF** gibi isteğe bağlı eklentiler (`assistant.plugins`).
 - 💡 **CLI Deneyimi** – Terminal üzerinden tek komut veya etkileşimli kullanım (`python -m assistant.cli`).
+
+### Otomatik Öz-Gelişim ve Raporlar
+
+- Sesli mod aktifken `assistant/self_improvement_engine.py` arka planda çalışır; `voice_mode_active` bayrağı kapandığında otomatik olarak durur.
+- Kod analizi sonuçları `C:\harman\logs\self_diagnostics_report.txt` (veya `harman_data/logs/self_diagnostics_report.txt`) dosyasına zaman damgalı olarak eklenir.
+- Öğrenilen başarısız komutlar, oluşturulan yardımcı modüller ve kullanıcı geri bildirimleri `C:\harman\knowledge_base.json` içerisinde tutulur.
+- Her otomatik iyileştirmede ilgili dosya `C:\harman\backups\<dosya_adı>_<timestamp>.bak` ile yedeklenir ve `assistant/config/version.json` içindeki sürüm numarasının minör hanesi artırılır.
+- İyileştirme döngüsü tamamlandığında `C:\harman\logs\self_update_log.txt` dosyasına zaman damgalı kayıt düşülür; art arda iki hata oluşursa motor otomatik olarak durur.
 
 ## Özelleştirilebilir Modül Sistemi
 

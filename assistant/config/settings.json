@@ -25,5 +25,10 @@
       "mode": 2
     }
   },
+  "self_improvement": {
+    "scan_interval_seconds": 300,
+    "failure_threshold": 3,
+    "max_auto_modules": 5
+  },
   "storage_path": "C:/harman"
 }

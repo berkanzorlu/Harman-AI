@@ -18,7 +18,13 @@ from assistant.controller import VoiceAssistantController
 from assistant.core.assistant import JarvisAssistant, UnknownCommandError
 from assistant.core.context import AssistantContext
 from assistant.learning import ConversationMemory
-from assistant.speech.speech import SpeechEngineUnavailable, SpeechRecognizer, SpeechSynthesizer
+from assistant.speech.speech import (
+    SpeechEngineUnavailable,
+    SpeechRecognizer,
+    SpeechSynthesizer,
+    set_voice_mode_active,
+)
+from assistant.self_improvement_engine import SelfImprovementEngine
 
 DEFAULT_WAKE_WORD = "harman"
 CONVERSATION_TIMEOUT = 20.0
@@ -335,220 +341,254 @@ def _attempt_learning(
 
 
 def run_voice_assistant() -> int:
-    context = AssistantContext()
-    context.enable("speech.recognition")
-    context.enable("speech.synthesis")
-    context.enable("system.windows")
-    context.enable("system.apps")
-    context.enable("system.files")
-    context.enable("productivity.excel")
-    context.enable("internet.browser")
-    context.enable("internet.spotify")
-    context.enable("system.input")
-
-    assistant = JarvisAssistant(context=context)
-    conversation_memory = ConversationMemory(assistant.knowledge)
-    recognizer = SpeechRecognizer()
-    synthesizer = SpeechSynthesizer(
-        elevenlabs_api_key=os.getenv("ELEVENLABS_API_KEY"),
-        elevenlabs_voice=os.getenv("ELEVENLABS_VOICE") or None,
-        elevenlabs_voice_id=os.getenv("ELEVENLABS_VOICE_ID") or None,
-        elevenlabs_language=os.getenv("ELEVENLABS_LANGUAGE", "tr"),
-    )
-    controller = VoiceAssistantController(synthesizer, recognizer)
-
-    knowledge_store = getattr(assistant, "knowledge", None)
-    wake_words = _load_wake_words(knowledge_store)
-    exit_hint = wake_words[0].strip().capitalize() if wake_words else DEFAULT_WAKE_WORD.capitalize()
-    wake_prompt = _format_wake_words(wake_words)
-    conversation_active = False
-    last_interaction = 0.0
-
-    planner: GeminiPlanner | None
+    set_voice_mode_active(True)
+    engine: SelfImprovementEngine | None = None
     try:
-        planner = GeminiPlanner(api_key=os.getenv("GEMINI_API_KEY"))
-    except PlannerUnavailable as exc:
-        print(f"Gemini planlayıcısı devre dışı: {exc}")
-        planner = None
+        context = AssistantContext()
+        context.enable("speech.recognition")
+        context.enable("speech.synthesis")
+        context.enable("system.windows")
+        context.enable("system.apps")
+        context.enable("system.files")
+        context.enable("productivity.excel")
+        context.enable("internet.browser")
+        context.enable("internet.spotify")
+        context.enable("system.input")
 
-    if len(wake_words) == 1:
-        greeting = f"Merhaba, ben Harman. Sadece {wake_prompt} diyerek beni uyandırabilirsin."
-    else:
-        greeting = f"Merhaba, ben Harman. {wake_prompt} diyerek beni uyandırabilirsin."
-    pending_inputs: Deque[str] = deque()
+        assistant = JarvisAssistant(context=context)
+        conversation_memory = ConversationMemory(assistant.knowledge)
+        recognizer = SpeechRecognizer()
+        synthesizer = SpeechSynthesizer(
+            elevenlabs_api_key=os.getenv("ELEVENLABS_API_KEY"),
+            elevenlabs_voice=os.getenv("ELEVENLABS_VOICE") or None,
+            elevenlabs_voice_id=os.getenv("ELEVENLABS_VOICE_ID") or None,
+            elevenlabs_language=os.getenv("ELEVENLABS_LANGUAGE", "tr"),
+        )
+        controller = VoiceAssistantController(synthesizer, recognizer)
 
-    def _enqueue_input(text: Optional[str]) -> None:
-        if not text:
-            return
-        stripped = text.strip()
-        if not stripped:
-            return
-        print(f"Kullanıcı: {stripped}")
-        pending_inputs.appendleft(stripped)
+        engine = SelfImprovementEngine()
+        engine.run_background()
 
-    def _speak_and_capture(message: str, *, timeout: int = 20) -> None:
+        knowledge_store = getattr(assistant, "knowledge", None)
+        wake_words = _load_wake_words(knowledge_store)
+        exit_hint = wake_words[0].strip().capitalize() if wake_words else DEFAULT_WAKE_WORD.capitalize()
+        wake_prompt = _format_wake_words(wake_words)
+        conversation_active = False
+        last_interaction = 0.0
+
+        planner: GeminiPlanner | None
         try:
-            captured = controller.speak_with_barge_in(message, listen_timeout=timeout)
-        except SpeechEngineUnavailable as exc:
-            print(f"Ses sentezi devreye alınamadı: {exc}")
-            print(f"Harman: {message}")
-            return
-        print(f"Harman: {message}")
-        _enqueue_input(captured)
+            planner = GeminiPlanner(api_key=os.getenv("GEMINI_API_KEY"))
+        except PlannerUnavailable as exc:
+            print(f"Gemini planlayıcısı devre dışı: {exc}")
+            planner = None
 
-    try:
-        captured = controller.speak_with_barge_in(greeting, listen_timeout=8)
-    except SpeechEngineUnavailable as exc:
-        print(f"Ses sentezi devreye alınamadı: {exc}")
-        return 1
-
-    print(greeting)
-    _enqueue_input(captured)
-    print(f"Dinleme başlatıldı. Çıkmak için Ctrl+C veya '{exit_hint} çıkış' deyin.")
-
-    while True:
-        try:
-            if pending_inputs:
-                heard = pending_inputs.popleft()
-                from_queue = True
-            else:
-                heard = recognizer.listen(timeout=20)
-                from_queue = False
-        except SpeechEngineUnavailable as exc:
-            print(f"Mikrofon erişimi sağlanamadı: {exc}")
-            return 1
-        except Exception as exc:  # pragma: no cover - runtime guard
-            print(f"Dinleme sırasında hata oluştu: {exc}")
-            time.sleep(1.0)
-            continue
-
-        now = time.time()
-        if conversation_active and now - last_interaction > CONVERSATION_TIMEOUT:
-            conversation_active = False
-
-        heard = heard.strip()
-        if not heard:
-            continue
-        if not from_queue:
-            print(f"Kullanıcı: {heard}")
-
-        command_text, activated = _strip_wake_word(heard, wake_words)
-        if activated:
-            conversation_active = True
-            last_interaction = now
-        elif conversation_active:
-            command_text = heard
+        if len(wake_words) == 1:
+            greeting = f"Merhaba, ben Harman. Sadece {wake_prompt} diyerek beni uyandırabilirsin."
         else:
-            continue
+            greeting = f"Merhaba, ben Harman. {wake_prompt} diyerek beni uyandırabilirsin."
+        pending_inputs: Deque[str] = deque()
 
-        if not command_text:
-            acknowledgement = _style_reply("Evet, dinliyorum.", _detect_emotion(heard))
-            _speak_and_capture(acknowledgement)
-            last_interaction = time.time()
-            continue
+        def _enqueue_input(text: Optional[str]) -> None:
+            if not text:
+                return
+            stripped = text.strip()
+            if not stripped:
+                return
+            print(f"Kullanıcı: {stripped}")
+            pending_inputs.appendleft(stripped)
+            if engine is not None:
+                engine.record_feedback(stripped)
 
-        wake_update = _extract_wake_word_change(command_text)
-        if wake_update:
-            wake_update = wake_update.strip()
-            if wake_update:
-                wake_words = _update_wake_words(wake_words, wake_update)
-                _store_wake_words(knowledge_store, wake_words)
-                wake_prompt = _format_wake_words(wake_words)
-                exit_hint = wake_words[0].strip().capitalize() if wake_words else DEFAULT_WAKE_WORD.capitalize()
-                acknowledgement = _style_reply(
-                    f"Artık {wake_prompt} diyerek beni çağırabilirsin.",
-                    _detect_emotion(command_text),
-                )
-                _speak_and_capture(acknowledgement)
-                print(f"[BILGI] Güncel uyandırma kelimeleri: {wake_prompt}")
-                last_interaction = time.time()
-                conversation_active = True
+        def _speak_and_capture(message: str, *, timeout: int = 20) -> None:
+            try:
+                captured = controller.speak_with_barge_in(message, listen_timeout=timeout)
+            except SpeechEngineUnavailable as exc:
+                print(f"Ses sentezi devreye alınamadı: {exc}")
+                print(f"Harman: {message}")
+                return
+            print(f"Harman: {message}")
+            _enqueue_input(captured)
+
+        try:
+            captured = controller.speak_with_barge_in(greeting, listen_timeout=8)
+        except SpeechEngineUnavailable as exc:
+            if engine is not None:
+                engine.record_failure("recognition_issue", "TTS başlangıç hatası", {"error": str(exc)})
+            print(f"Ses sentezi devreye alınamadı: {exc}")
+            return 1
+
+        print(greeting)
+        _enqueue_input(captured)
+        print(f"Dinleme başlatıldı. Çıkmak için Ctrl+C veya '{exit_hint} çıkış' deyin.")
+
+        while True:
+            try:
+                if pending_inputs:
+                    heard = pending_inputs.popleft()
+                    from_queue = True
+                else:
+                    heard = recognizer.listen(timeout=20)
+                    from_queue = False
+            except SpeechEngineUnavailable as exc:
+                if engine is not None:
+                    engine.record_failure("recognition_issue", "Mikrofon erişimi sağlanamadı", {"error": str(exc)})
+                print(f"Mikrofon erişimi sağlanamadı: {exc}")
+                return 1
+            except Exception as exc:  # pragma: no cover - runtime guard
+                if engine is not None:
+                    engine.record_failure("recognition_issue", "Dinleme hatası", {"error": str(exc)})
+                print(f"Dinleme sırasında hata oluştu: {exc}")
+                time.sleep(1.0)
                 continue
 
-        lowered_command = command_text.lower()
-        if lowered_command in {"", "çık", "çıkış", "kapat", "görüşürüz"}:
-            farewell = "Görüşmek üzere!"
-            _speak_and_capture(farewell)
-            return 0
+            now = time.time()
+            if conversation_active and now - last_interaction > CONVERSATION_TIMEOUT:
+                conversation_active = False
 
-        plan: PlannerResult | None = None
-        command_feedback: str | None = None
-        response_success = True
-        executed_command: Optional[str] = None
+            heard = heard.strip()
+            if not heard:
+                continue
+            if not from_queue:
+                print(f"Kullanıcı: {heard}")
 
-        memory_reply = _handle_memory_request(command_text, conversation_memory)
-        if memory_reply is not None:
-            plan = PlannerResult(say=memory_reply)
-        else:
-            if planner is not None:
-                try:
-                    plan = planner.plan(command_text)
-                except PlannerUnavailable as exc:
-                    print(f"Gemini planlayıcısı pasif hale getirildi: {exc}")
-                    planner = None
-            if plan is None and planner is None:
-                try:
-                    response = assistant.handle_text(command_text)
-                except UnknownCommandError:
-                    command_feedback = None
-                    response_success = False
+            command_text, activated = _strip_wake_word(heard, wake_words)
+            if activated:
+                conversation_active = True
+                last_interaction = now
+            elif conversation_active:
+                command_text = heard
+            else:
+                continue
+
+            if not command_text:
+                acknowledgement = _style_reply("Evet, dinliyorum.", _detect_emotion(heard))
+                _speak_and_capture(acknowledgement)
+                last_interaction = time.time()
+                continue
+
+            wake_update = _extract_wake_word_change(command_text)
+            if wake_update:
+                wake_update = wake_update.strip()
+                if wake_update:
+                    wake_words = _update_wake_words(wake_words, wake_update)
+                    _store_wake_words(knowledge_store, wake_words)
+                    wake_prompt = _format_wake_words(wake_words)
+                    exit_hint = wake_words[0].strip().capitalize() if wake_words else DEFAULT_WAKE_WORD.capitalize()
+                    acknowledgement = _style_reply(
+                        f"Artık {wake_prompt} diyerek beni çağırabilirsin.",
+                        _detect_emotion(command_text),
+                    )
+                    _speak_and_capture(acknowledgement)
+                    print(f"[BILGI] Güncel uyandırma kelimeleri: {wake_prompt}")
+                    last_interaction = time.time()
+                    conversation_active = True
+                    continue
+
+            lowered_command = command_text.lower()
+            if lowered_command in {"", "çık", "çıkış", "kapat", "görüşürüz"}:
+                farewell = "Görüşmek üzere!"
+                _speak_and_capture(farewell)
+                return 0
+
+            plan: PlannerResult | None = None
+            command_feedback: str | None = None
+            response_success = True
+            executed_command: Optional[str] = None
+
+            memory_reply = _handle_memory_request(command_text, conversation_memory)
+            if memory_reply is not None:
+                plan = PlannerResult(say=memory_reply)
+            else:
+                if planner is not None:
+                    try:
+                        plan = planner.plan(command_text)
+                    except PlannerUnavailable as exc:
+                        print(f"Gemini planlayıcısı pasif hale getirildi: {exc}")
+                        planner = None
+                if plan is None and planner is None:
+                    try:
+                        response = assistant.handle_text(command_text)
+                    except UnknownCommandError:
+                        command_feedback = None
+                        response_success = False
+                    else:
+                        command_feedback = response.text
+                        response_success = response.success
+                        executed_command = response.command
+                elif plan is not None and plan.command:
+                    executed_command = plan.command
+                    try:
+                        response = assistant.handle_text(plan.command)
+                    except UnknownCommandError:
+                        command_feedback = None
+                        response_success = False
+                    else:
+                        command_feedback = response.text
+                        response_success = response.success
+
+            if memory_reply is None and not response_success:
+                retry, retry_answer = _ask_retry(recognizer, synthesizer, controller)
+                last_interaction = time.time()
+                conversation_active = True
+                if retry:
+                    learning_result = _attempt_learning(command_text, assistant, planner)
+                    if learning_result is not None:
+                        learned_success, learned_say, learned_feedback = learning_result
+                        if learned_feedback:
+                            command_feedback = (
+                                f"{command_feedback}\n{learned_feedback}" if command_feedback else learned_feedback
+                            )
+                        if learned_say:
+                            plan = PlannerResult(say=learned_say, command=(plan.command if plan else None))
+                        response_success = learned_success
                 else:
-                    command_feedback = response.text
-                    response_success = response.success
-                    executed_command = response.command
-            elif plan is not None and plan.command:
-                executed_command = plan.command
-                try:
-                    response = assistant.handle_text(plan.command)
-                except UnknownCommandError:
-                    command_feedback = None
-                    response_success = False
-                else:
-                    command_feedback = response.text
-                    response_success = response.success
+                    if retry_answer:
+                        command_feedback = command_feedback or "Görevi daha sonra tekrar deneyebiliriz."
 
-        if memory_reply is None and not response_success:
-            retry, retry_answer = _ask_retry(recognizer, synthesizer, controller)
+            if command_feedback is None and (plan is None or not plan.say):
+                command_feedback = _smalltalk_reply(command_text)
+
+            if engine is not None:
+                if response_success:
+                    engine.record_success(
+                        command_text,
+                        {"category": "command_execution", "command": executed_command or (plan.command if plan else "")},
+                    )
+                else:
+                    engine.record_failure(
+                        "command_execution",
+                        command_text,
+                        {
+                            "feedback": command_feedback or "",
+                            "command": executed_command or (plan.command if plan else ""),
+                        },
+                    )
+
+            reply = _compose_reply(plan, command_feedback, command_text)
+            _speak_and_capture(reply)
+            metadata = {
+                "status": "success" if response_success else "failed",
+                "wake_word": "true" if activated else "false",
+            }
+            if plan and plan.command:
+                metadata["plan_command"] = plan.command
+            if executed_command:
+                metadata["executed_command"] = executed_command
+            if command_feedback:
+                metadata["feedback"] = command_feedback[:200]
+            conversation_memory.remember(
+                user_text=command_text or heard,
+                assistant_text=reply,
+                success=response_success,
+                metadata=metadata,
+            )
             last_interaction = time.time()
             conversation_active = True
-            if retry:
-                learning_result = _attempt_learning(command_text, assistant, planner)
-                if learning_result is not None:
-                    learned_success, learned_say, learned_feedback = learning_result
-                    if learned_feedback:
-                        command_feedback = (
-                            f"{command_feedback}\n{learned_feedback}" if command_feedback else learned_feedback
-                        )
-                    if learned_say:
-                        plan = PlannerResult(say=learned_say, command=(plan.command if plan else None))
-                    response_success = learned_success
-            else:
-                if retry_answer:
-                    command_feedback = command_feedback or "Görevi daha sonra tekrar deneyebiliriz."
-
-        if command_feedback is None and (plan is None or not plan.say):
-            command_feedback = _smalltalk_reply(command_text)
-
-        reply = _compose_reply(plan, command_feedback, command_text)
-        _speak_and_capture(reply)
-        metadata = {
-            "status": "success" if response_success else "failed",
-            "wake_word": "true" if activated else "false",
-        }
-        if plan and plan.command:
-            metadata["plan_command"] = plan.command
-        if executed_command:
-            metadata["executed_command"] = executed_command
-        if command_feedback:
-            metadata["feedback"] = command_feedback[:200]
-        conversation_memory.remember(
-            user_text=command_text or heard,
-            assistant_text=reply,
-            success=response_success,
-            metadata=metadata,
-        )
-        last_interaction = time.time()
-        conversation_active = True
+    finally:
+        set_voice_mode_active(False)
+        if engine is not None:
+            engine.shutdown()
 
 
 def main() -> int:

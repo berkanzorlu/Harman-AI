@@ -44,6 +44,23 @@ except ImportError:  # pragma: no cover - optional dependency
 
 LOGGER = logging.getLogger(__name__)
 
+_VOICE_MODE_EVENT = threading.Event()
+
+
+def set_voice_mode_active(active: bool) -> None:
+    """Toggle the global voice-mode flag used by auxiliary services."""
+
+    if active:
+        _VOICE_MODE_EVENT.set()
+    else:
+        _VOICE_MODE_EVENT.clear()
+
+
+def is_voice_mode_active() -> bool:
+    """Return ``True`` when the voice interaction loop is running."""
+
+    return _VOICE_MODE_EVENT.is_set()
+
 _URL_PATTERN = re.compile(
     r"(https?://\S+|www\.\S+|\b[\w-]+\.(?:com|net|org)\S*|youtu\.be/\S+)",
     re.IGNORECASE,
@@ -591,5 +608,7 @@ __all__ = [
     "SpeechRecognizer",
     "SpeechEngineUnavailable",
     "clean_text_for_tts",
+    "set_voice_mode_active",
+    "is_voice_mode_active",
 ]
 
