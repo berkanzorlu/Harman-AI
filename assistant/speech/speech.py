@@ -84,6 +84,10 @@ class SpeechSynthesizer:
     _elevenlabs_catalog: list[dict] | None = field(default=None, init=False, repr=False)
     _failed_voice_ids: set[str] = field(default_factory=set, init=False, repr=False)
     _prefer_mp3: bool = field(default=True, init=False, repr=False)
+    _elevenlabs_disabled_reason: Optional[str] = field(
+        default=None, init=False, repr=False
+    )
+    _elevenlabs_disabled_logged: bool = field(default=False, init=False, repr=False)
 
     def speak(self, text: str) -> None:
         if not text:
@@ -104,6 +108,14 @@ class SpeechSynthesizer:
     def _ensure_elevenlabs(self) -> bool:
         if self._elevenlabs_ready:
             return True
+        if self._elevenlabs_disabled_reason:
+            if not self._elevenlabs_disabled_logged:
+                LOGGER.info(
+                    "ElevenLabs devre dışı bırakıldı: %s",
+                    self._elevenlabs_disabled_reason,
+                )
+                self._elevenlabs_disabled_logged = True
+            return False
         if not self.elevenlabs_api_key:
             return False
         if requests is None:
@@ -147,6 +159,8 @@ class SpeechSynthesizer:
             LOGGER.warning("ElevenLabs için uygun bir ses bulunamadı.")
             return False
         self._elevenlabs_ready = True
+        self._elevenlabs_disabled_reason = None
+        self._elevenlabs_disabled_logged = False
         return True
 
     def _speak_with_elevenlabs(self, text: str) -> bool:
@@ -183,7 +197,11 @@ class SpeechSynthesizer:
                         detail = response.json()
                     except ValueError:
                         detail = response.text
-                    LOGGER.warning("ElevenLabs ses isteği ses yerine metin döndürdü: %s", detail)
+                    handled = self._handle_elevenlabs_text_response(detail)
+                    if not handled:
+                        LOGGER.warning(
+                            "ElevenLabs ses isteği ses yerine metin döndürdü: %s", detail
+                        )
                     return False
                 response.raise_for_status()
                 iterator = response.iter_content(chunk_size=4096)
@@ -222,7 +240,13 @@ class SpeechSynthesizer:
                 self._failed_voice_ids.add(str(voice_id).lower())
                 LOGGER.warning("ElevenLabs sesi bulunamadı: %s", voice_id)
                 self._elevenlabs_ready = False
-            LOGGER.warning("ElevenLabs isteği başarısız oldu: %s", exc)
+            message = str(exc)
+            if self._disable_on_quota_error(message):
+                LOGGER.warning(
+                    "ElevenLabs isteği başarısız oldu (quota): %s", message
+                )
+            else:
+                LOGGER.warning("ElevenLabs isteği başarısız oldu: %s", message)
             return False
 
     def _looks_like_text(self, chunk: bytes) -> bool:
@@ -281,6 +305,42 @@ class SpeechSynthesizer:
             LOGGER.info("ElevenLabs özel ses ID'si kullanılacak: %s", candidate)
             return True
         return False
+
+    def _handle_elevenlabs_text_response(self, detail: object) -> bool:
+        """Inspect JSON/text responses for quota and disable ElevenLabs when needed."""
+        if isinstance(detail, dict):
+            payload = detail.get("detail") if isinstance(detail.get("detail"), dict) else detail
+            if isinstance(payload, dict):
+                status = str(payload.get("status") or payload.get("code") or "").lower()
+                message = str(payload.get("message") or payload.get("detail") or "")
+                if self._disable_on_quota_error(f"{status} {message}"):
+                    LOGGER.warning(
+                        "ElevenLabs kotası aşıldı: %s", message or status or "bilinmiyor"
+                    )
+                    return True
+        elif isinstance(detail, str):
+            if self._disable_on_quota_error(detail):
+                LOGGER.warning("ElevenLabs kotası aşıldı: %s", detail)
+                return True
+        return False
+
+    def _disable_on_quota_error(self, message: str) -> bool:
+        normalized = (message or "").lower()
+        if not normalized:
+            return False
+        indicators = ("quota", "insufficient_credits", "credit", "limit")
+        if any(token in normalized for token in indicators):
+            self._disable_elevenlabs(
+                "kota aşıldı veya bakiye yetersiz" if normalized else normalized
+            )
+            return True
+        return False
+
+    def _disable_elevenlabs(self, reason: str) -> None:
+        self._elevenlabs_ready = False
+        self._elevenlabs_voice_id = None
+        self._elevenlabs_disabled_reason = reason
+        self._elevenlabs_disabled_logged = False
 
     def _verify_voice_id(self, voice_id: str) -> bool:
         candidate = voice_id.strip()
