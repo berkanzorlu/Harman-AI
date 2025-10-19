@@ -71,9 +71,10 @@ assistant/
 
 ## Öğrenme Döngüsü
 
-- `KnowledgeStore`, `~/.harman/knowledge.json` dosyasında komutlara dair çözümleri, öğrenilmiş makroları ve kullanıcı tercihlerini (ör. özel uyandırma kelimeleri) saklar.
+- `KnowledgeStore`, Windows'ta `C:\harman\knowledge.json`, diğer ortamlarda ise depo kökündeki `harman_data/knowledge.json` dosyasında komutlara dair çözümleri, öğrenilmiş makroları ve kullanıcı tercihlerini (ör. özel uyandırma kelimeleri) saklar.
 - `LearningManager`, komut çalışmadan önce daha önce bulunan yolları dener; başarısızlık durumunda `automation.apps.find_application_candidates` fonksiyonu ile Start Menu ve Program Files dizinlerini tarar ve Gemini planlayıcısını kullanarak yeni komut dizileri veya `powershell` talimatları üretir.
-- `SelfUpdateWorkspace`, `~/.harman/self-updates` altında saklanan Python parçacıklarını yükleyerek Harman'ın kendi komut kayıtlarını ve davranışlarını dinamik olarak güncellemesine izin verir; `self_guncelle` komutu bu çalışma alanına yeni kod ekler.
+- `SelfUpdateWorkspace`, aynı kalıcı dizindeki `self-updates` klasörünü kullanarak Harman'ın kendi komut kayıtlarını ve davranışlarını dinamik olarak güncellemesine izin verir; `self_guncelle` komutu bu çalışma alanına yeni kod ekler.
+- `assistant.logging_utils` modülü, logları hem konsola hem de `logs/assistant.log` dosyasına yönlendirir; `debug_ac` / `debug_kapat` komutlarıyla seviye yönetilir.
 - Yeni bir çözüm bulunduğunda, tekrar kullanabilmek için depoya kaydedilir ve kullanıcıya öğrenildiği bildirilir.
 
 ## Gelecek Çalışmalar

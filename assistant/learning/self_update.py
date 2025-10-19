@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, Optional
 
-from .knowledge import KnowledgeStore, _default_storage_dir
+from .knowledge import KnowledgeStore, get_storage_root
 
 LOGGER = logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ class SelfUpdateWorkspace:
     base_dir: Optional[Path] = None
 
     def __post_init__(self) -> None:
-        base = Path(self.base_dir) if self.base_dir else _default_storage_dir() / "self-updates"
+        base = Path(self.base_dir) if self.base_dir else get_storage_root() / "self-updates"
         base.mkdir(parents=True, exist_ok=True)
         self._base = base
 

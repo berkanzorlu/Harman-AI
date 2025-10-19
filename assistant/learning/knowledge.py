@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import platform
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,8 +16,27 @@ LOGGER = logging.getLogger(__name__)
 
 
 def _default_storage_dir() -> Path:
-    home = Path.home()
-    return home / ".harman"
+    """Return the default directory used to persist Harman's knowledge."""
+
+    env_override = os.getenv("HARMAN_HOME")
+    if env_override:
+        return Path(env_override).expanduser()
+
+    system = platform.system().lower()
+    if system == "windows":
+        return Path(os.getenv("HARMAN_WINDOWS_HOME", r"C:\\harman"))
+
+    # Fallback for non-Windows environments: co-locate with the package root so
+    # the files stay next to the installed assistant.
+    return Path(__file__).resolve().parents[2] / "harman_data"
+
+
+def get_storage_root() -> Path:
+    """Ensure and return the directory used for Harman's persistent data."""
+
+    base = _default_storage_dir()
+    base.mkdir(parents=True, exist_ok=True)
+    return base
 
 
 @dataclass
@@ -28,8 +49,9 @@ class KnowledgeStore:
     _path: Path = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        base = Path(self.storage_dir) if self.storage_dir else _default_storage_dir()
-        base.mkdir(parents=True, exist_ok=True)
+        base = Path(self.storage_dir) if self.storage_dir else get_storage_root()
+        if self.storage_dir:
+            base.mkdir(parents=True, exist_ok=True)
         self._path = base / self.filename
         self._load()
 

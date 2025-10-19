@@ -41,6 +41,15 @@ if errorlevel 1 (
     exit /b 1
 )
 
+if not exist "C:\harman" (
+    echo [BILGI] C:\harman dizini olusturuluyor...
+    mkdir "C:\harman" >nul 2>&1
+)
+
+if not defined HARMAN_HOME (
+    set "HARMAN_HOME=C:\harman"
+)
+
 REM Varsayilan API anahtarlari - ortam degiskeninizde yoksa atanin
 if not defined ELEVENLABS_API_KEY (
     set "ELEVENLABS_API_KEY=2fe2a951418acafdb30a99a3db6aa9abc56efe32cc52cead47dfc394d846f912"

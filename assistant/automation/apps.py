@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
 import os
 import platform
 import shutil
@@ -11,6 +12,9 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, List, Optional, Sequence
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 def _ensure_windows() -> None:
@@ -32,13 +36,16 @@ def launch_application(target: str, arguments: Optional[Iterable[str]] = None) -
     _ensure_windows()
 
     arguments = list(arguments or [])
+    LOGGER.debug("Uygulama açma isteği alındı: target=%s, args=%s", target, arguments)
     path = Path(target)
     if path.exists():
+        LOGGER.debug("Doğrudan dosya açılıyor: %s", path)
         os.startfile(str(path))  # type: ignore[attr-defined]
         return
 
     resolved = shutil.which(target)
     if resolved:
+        LOGGER.debug("PATH üzerinde yürütülebilir bulundu: %s", resolved)
         try:
             subprocess.Popen([resolved, *arguments])
             return
@@ -46,6 +53,7 @@ def launch_application(target: str, arguments: Optional[Iterable[str]] = None) -
             raise RuntimeError(f"{target} başlatılırken sistem hatası: {exc}") from exc
 
     for candidate in find_application_candidates(target, limit=1):
+        LOGGER.debug("Kısayol adayı bulundu: %s", candidate)
         try:
             os.startfile(str(candidate))  # type: ignore[attr-defined]
             return
@@ -59,6 +67,7 @@ def launch_application(target: str, arguments: Optional[Iterable[str]] = None) -
         script = f"Start-Process -FilePath '{escaped_target}' -ArgumentList {escaped_args}"
     else:
         script = f"Start-Process -FilePath '{escaped_target}'"
+    LOGGER.debug("PowerShell ile başlatma denemesi: %s", script)
     result = subprocess.run(
         [*ps_args, script],
         capture_output=True,
@@ -68,6 +77,7 @@ def launch_application(target: str, arguments: Optional[Iterable[str]] = None) -
     )
     if result.returncode != 0:
         message = result.stderr.strip() or result.stdout.strip() or f"{target} çalıştırılamadı"
+        LOGGER.debug("PowerShell üzerinden başlatma başarısız: %s", message)
         raise RuntimeError(message)
 
 
@@ -79,6 +89,8 @@ def find_application_candidates(query: str, limit: int = 20) -> List[Path]:
     query_lower = query.strip().lower()
     if not query_lower:
         return []
+
+    LOGGER.debug("Uygulama adayları aranıyor: %s (limit=%s)", query_lower, limit)
 
     results: List[Path] = []
 
@@ -127,6 +139,7 @@ def find_application_candidates(query: str, limit: int = 20) -> List[Path]:
             continue
         seen.add(key)
         unique.append(candidate)
+    LOGGER.debug("%d aday bulundu", len(unique))
     return unique
 
 
@@ -201,9 +214,12 @@ def terminate_process(identifier: str) -> ProcessTerminationResult:
 
     _ensure_windows()
 
+    LOGGER.debug("Süreç sonlandırma isteği: %s", identifier)
+
     try:
         int(identifier)
         args = ["taskkill", "/PID", identifier, "/F"]
+        LOGGER.debug("PID ile kapatma: %s", args)
         result = subprocess.run(
             args,
             capture_output=True,
@@ -213,12 +229,15 @@ def terminate_process(identifier: str) -> ProcessTerminationResult:
         )
         success = result.returncode == 0
         message = result.stderr.strip() or result.stdout.strip() or None
+        LOGGER.debug("PID kapatma sonucu: success=%s, message=%s", success, message)
         return ProcessTerminationResult(success=success, image=None, message=message)
     except ValueError:
         pass
 
     images = _list_process_images()
+    LOGGER.debug("%d süreç listelendi", len(images))
     candidates = _candidate_images(identifier)
+    LOGGER.debug("Denenecek süreç adayları: %s", candidates)
     attempted: List[str] = []
     for candidate in candidates:
         matched = None
@@ -236,10 +255,18 @@ def terminate_process(identifier: str) -> ProcessTerminationResult:
             encoding="utf-8",
             errors="ignore",
         )
-        if result.returncode == 0 and not _is_process_running(matched):
+        success = result.returncode == 0 and not _is_process_running(matched)
+        LOGGER.debug(
+            "Süreç kapatma denemesi: image=%s, return=%s, success=%s",
+            matched,
+            result.returncode,
+            success,
+        )
+        if success:
             return ProcessTerminationResult(success=True, image=matched)
 
     if attempted:
+        LOGGER.debug("Süreç kapatılamadı, son denenen: %s", attempted[-1])
         return ProcessTerminationResult(
             success=False,
             image=attempted[-1],
@@ -256,6 +283,12 @@ def terminate_process(identifier: str) -> ProcessTerminationResult:
     )
     success = result.returncode == 0
     message = result.stderr.strip() or result.stdout.strip() or None
+    LOGGER.debug(
+        "Orijinal kimlikle kapatma sonucu: identifier=%s, success=%s, message=%s",
+        identifier,
+        success,
+        message,
+    )
     return ProcessTerminationResult(success=success, image=None, message=message)
 
 

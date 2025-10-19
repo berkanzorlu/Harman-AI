@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
+import logging
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional, cast
 
 from assistant.learning import KnowledgeStore, LearningManager, SelfUpdateWorkspace
+from assistant.logging_utils import (
+    disable_debug_logging,
+    enable_debug_logging,
+    get_log_file_path,
+    is_debug_logging_enabled,
+    setup_logging,
+)
+
+LOGGER = logging.getLogger(__name__)
 
 from .command import Command, CommandContext, CommandRegistry
 from .context import AssistantContext
@@ -44,11 +54,16 @@ class JarvisAssistant:
         learning_manager: Optional[LearningManager] = None,
         self_update_workspace: Optional[SelfUpdateWorkspace] = None,
     ) -> None:
+        setup_logging()
+
         self.context = context or AssistantContext()
         self.registry = CommandRegistry()
         self.knowledge = knowledge_store or KnowledgeStore()
         self.learning = learning_manager or LearningManager(self.knowledge)
         self.self_updates = self_update_workspace or SelfUpdateWorkspace(self.knowledge)
+        self._debug_enabled = False
+        self._log_file_path = str(get_log_file_path())
+        self._restore_debug_state()
         self._bootstrap_default_commands()
         try:
             self.self_updates.apply_all(self)
@@ -107,11 +122,14 @@ class JarvisAssistant:
         context.data["learning_manager"] = self.learning
         context.data["self_updates"] = self.self_updates
 
+        LOGGER.debug("Komut yürütülüyor: %s", text)
         try:
             result = command.handler(context)
         except CommandFailed as exc:
+            LOGGER.warning("Komut başarısız (%s): %s", command.name, exc.message)
             return AssistantResponse(text=exc.message, command=command.name, success=False)
 
+        LOGGER.debug("Komut tamamlandı (%s)", command.name)
         return AssistantResponse(text=result, command=command.name, success=True)
 
     # ------------------------------------------------------------------
@@ -527,6 +545,22 @@ class JarvisAssistant:
             except Exception as exc:  # pragma: no cover - runtime guard
                 raise CommandFailed(f"Güncelleme uygulanamadı: {exc}") from exc
 
+        def debug_enable_handler(_: CommandContext) -> str:
+            if self._debug_enabled and is_debug_logging_enabled():
+                return f"Debug modu zaten aktif. Loglar {self._log_file_path} konumuna yazılıyor."
+            path = self._enable_debug()
+            return f"Debug modu etkinleştirildi. Loglar {path} konumuna kaydediliyor."
+
+        def debug_disable_handler(_: CommandContext) -> str:
+            if not self._debug_enabled and not is_debug_logging_enabled():
+                return "Debug modu zaten kapalı."
+            path = self._disable_debug()
+            return f"Debug modu kapatıldı. Son log dosyası {path} altında bulunabilir."
+
+        def debug_status_handler(_: CommandContext) -> str:
+            status = "aktif" if self._debug_enabled else "pasif"
+            return f"Debug modu {status}. Log konumu: {self._log_file_path}"
+
         self.register_many(
             [
                 Command("yardim", "Komut listesini gösterir.", help_handler, aliases=("help",)),
@@ -618,6 +652,67 @@ class JarvisAssistant:
                     screen_click_handler,
                     aliases=("screen_click",),
                 ),
+                Command(
+                    "debug_ac",
+                    "Debug modunu etkinleştirir ve ayrıntılı log kaydı başlatır.",
+                    debug_enable_handler,
+                    aliases=("debug_on", "debug_enable"),
+                ),
+                Command(
+                    "debug_kapat",
+                    "Debug modunu kapatır.",
+                    debug_disable_handler,
+                    aliases=("debug_off", "debug_disable"),
+                ),
+                Command(
+                    "debug_durum",
+                    "Debug modunun durumunu bildirir.",
+                    debug_status_handler,
+                    aliases=("debug_status",),
+                ),
             ]
         )
+
+    # ------------------------------------------------------------------
+    # Debug helpers
+    # ------------------------------------------------------------------
+    def _remember_debug_state(self, enabled: bool) -> None:
+        payload = {"value": enabled}
+        if self._log_file_path:
+            payload["log_file"] = self._log_file_path
+        self.knowledge.remember("settings.debug", "enabled", payload)
+
+    def _enable_debug(self, persist: bool = True) -> str:
+        LOGGER.info("Debug modu etkinleştiriliyor.")
+        path = enable_debug_logging()
+        self._debug_enabled = True
+        self._log_file_path = str(path)
+        if persist:
+            self._remember_debug_state(True)
+        return self._log_file_path
+
+    def _disable_debug(self, persist: bool = True) -> str:
+        LOGGER.info("Debug modu kapatılıyor.")
+        path = disable_debug_logging()
+        self._debug_enabled = False
+        self._log_file_path = str(path)
+        if persist:
+            self._remember_debug_state(False)
+        return self._log_file_path
+
+    def _restore_debug_state(self) -> None:
+        record = self.knowledge.recall("settings.debug", "enabled")
+        if isinstance(record, dict):
+            stored_path = record.get("log_file")
+            if stored_path:
+                self._log_file_path = str(stored_path)
+            if bool(record.get("value")):
+                self._enable_debug(persist=False)
+            else:
+                self._disable_debug(persist=False)
+            return
+
+        # No stored state; ensure defaults are applied.
+        self._disable_debug(persist=False)
+        self._remember_debug_state(False)
 
