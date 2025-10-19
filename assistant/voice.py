@@ -8,6 +8,7 @@ import random
 import re
 import sys
 import time
+import traceback
 import unicodedata
 from typing import Any, Iterable, List, Optional, Sequence, Set, Tuple
 
@@ -283,34 +284,39 @@ def _attempt_learning(
     assistant: JarvisAssistant,
     planner: GeminiPlanner | None,
 ) -> Optional[Tuple[bool, str, str]]:
-    learning = getattr(assistant, "learning", None)
-    if learning is not None:
-        remembered = learning.recall_task(user_text)
-        if remembered:
-            success, outputs = _run_command_sequence(assistant, remembered)
-            if success:
-                feedback = "\n".join(outputs)
-                say = "Hatırladığım çözümü uyguladım."
-                return True, say, feedback
-
-    if planner is None:
-        return None
-
     try:
-        learning_plan = planner.learn(user_text, _available_commands(assistant))
-    except PlannerUnavailable:
-        return None
+        learning = getattr(assistant, "learning", None)
+        if learning is not None:
+            remembered = learning.recall_task(user_text)
+            if remembered:
+                success, outputs = _run_command_sequence(assistant, remembered)
+                if success:
+                    feedback = "\n".join(outputs)
+                    say = "Hatırladığım çözümü uyguladım."
+                    return True, say, feedback
 
-    commands = learning_plan.commands
-    if not commands:
-        return False, learning_plan.say or "Komut üretemedim.", learning_plan.notes or ""
+        if planner is None:
+            return None
 
-    success, outputs = _run_command_sequence(assistant, commands)
-    feedback = "\n".join(outputs)
-    if success and learning is not None:
-        learning.remember_task(user_text, commands, notes=learning_plan.notes)
-    say = learning_plan.say or ("Görev tamamlandı." if success else "Komutlar uygulanamadı.")
-    return success, say, feedback
+        try:
+            learning_plan = planner.learn(user_text, _available_commands(assistant))
+        except PlannerUnavailable:
+            return None
+
+        commands = learning_plan.commands
+        if not commands:
+            return False, learning_plan.say or "Komut üretemedim.", learning_plan.notes or ""
+
+        success, outputs = _run_command_sequence(assistant, commands)
+        feedback = "\n".join(outputs)
+        if success and learning is not None:
+            learning.remember_task(user_text, commands, notes=learning_plan.notes)
+        say = learning_plan.say or ("Görev tamamlandı." if success else "Komutlar uygulanamadı.")
+        return success, say, feedback
+    except Exception as exc:  # pragma: no cover - runtime guard
+        print(f"[HATA] Öğrenme döngüsü beklenmeyen hata verdi: {exc}")
+        traceback.print_exc()
+        return False, "Öğrenme sırasında bir hata oluştu.", ""
 
 
 def run_voice_assistant() -> int:

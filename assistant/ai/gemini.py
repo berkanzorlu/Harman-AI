@@ -153,7 +153,7 @@ class GeminiPlanner:
             "sistem_yeniden_baslat [saniye], powershell <komut> [wait=evet/hayir], "
             "fare_hareket <x> <y> [süre], fare_tikla [buton] [adet] [aralık], fare_scroll <miktar>, "
             "klavye_yaz <metin>, klavye_tus <tuş...>, excel_yaz <dosya> <sayfa> <hücre> <değer>, "
-            "web_ac <adres>, web_ara <ifade>, web_resmi <ifade>, youtube_oynat <ifade>, "
+            "web_ac <adres>, web_ara <ifade>, web_resmi <ifade>, youtube_oynat <ifade>, ekran_tikla <hedef>, "
             "spotify_oynat [şarkı], spotify_dur, spotify_sonraki, spotify_onceki, spotify_favori, spotify_necalıyor. "
             "Komut yoksa doğal ve duygusal bağ kuran bir sohbet yanıtı ver."
         )

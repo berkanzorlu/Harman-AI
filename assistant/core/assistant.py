@@ -491,6 +491,19 @@ class JarvisAssistant:
                 return f"Son ekran kaydı:\n{text}"
             return "Henüz ekran görüntüsü analiz edilmedi."
 
+        def screen_click_handler(ctx: CommandContext) -> str:
+            args = _collect_args(ctx)
+            if not args:
+                return "Tıklamak istediğiniz metni veya görsel yolunu belirtmelisiniz."
+            target = " ".join(args)
+            language = ctx.get("language", "tur+eng")
+            try:
+                x, y, mode = vision.click_screen_target(target, language=language)
+            except vision.ScreenInsightUnavailable as exc:
+                raise CommandFailed(str(exc))
+            pretty_mode = "metin" if mode == "text" else "görsel"
+            return f"{pretty_mode.capitalize()} eşleşmesi ({x}, {y}) noktasına tıklandı."
+
         self.register_many(
             [
                 Command("yardim", "Komut listesini gösterir.", help_handler, aliases=("help",)),
@@ -570,6 +583,12 @@ class JarvisAssistant:
                     aliases=("screen_translate",),
                 ),
                 Command("ekran_son", "Son ekran analizini tekrarlar.", screen_last_handler, aliases=("screen_last",)),
+                Command(
+                    "ekran_tikla",
+                    "Ekrandaki metin veya görseli bularak tıklar.",
+                    screen_click_handler,
+                    aliases=("screen_click",),
+                ),
             ]
         )
 

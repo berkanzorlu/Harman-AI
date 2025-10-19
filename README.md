@@ -22,6 +22,7 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🔊 **Sesli Etkileşim Arayüzleri** – ElevenLabs Türkçe doğal ses seçimi, `pyttsx3` yedeği ve duygusal ton seçimi (`assistant.speech`).
 - 🗣️ **Duygu Odaklı Diyalog** – Gemini planlayıcısının ürettiği doğal konuşmalar ve duygusal tepkilerle sohbet hissi (`assistant.voice`).
 - 👁️‍🗨️ **Ekran Analizi & Çeviri** – Anlık ekran görüntüsünü OCR ile okuyup Türkçe'ye çevirebilir, son analizleri tekrar hatırlatır (`assistant.automation.vision`).
+- 👆 **Ekran Üzerinde Hedefleme** – OCR çıktıları veya referans görsellerle eşleşip istenen metin/ikon üzerine tıklayabilir (`assistant.automation.vision`).
 - 🔁 **Başarısız Komutlarda Geri Bildirim** – Harman görevi tamamlayamadığında nedenini bildirir, izin alırsa araştırıp yeniden dener ve öğrendiğini kaydeder (`assistant.voice`).
 - 🤖 **Gemini Planlayıcısı** – Doğal dil komutlarını komut setine dönüştürmek için Google Gemini 2.5 Flash entegrasyonu (`assistant.ai`).
 - 🖼️ **OCR** ve 📄 **PDF** gibi isteğe bağlı eklentiler (`assistant.plugins`).
@@ -142,7 +143,7 @@ Asistan açıldığında ElevenLabs üzerinden sizi doğal bir Türkçe sesle ka
 
 Harman bir komutu yerine getiremediğinde (örneğin "Epic Games" uygulamasını bulamamak veya "15 saniye sonra yeniden başlat" talimatını tanımlayamamak gibi) önce Windows'taki Start Menu kısayollarını ve yaygın program dizinlerini tarayarak yeni yollar keşfetmeye çalışır, ardından Gemini planlayıcısını "öğrenme" modunda çağırarak mevcut komutlardan veya `powershell` aracından yeni bir çözüm çıkarır. Başarılı olduğunda komut dizisini `~/.harman/knowledge.json` dosyasına kaydeder (Windows'ta varsayılan olarak `C:\Users\<kullanıcı>\.harman\knowledge.json`); aynı komutu tekrar verdiğinizde önce bu bilgiye başvurarak zamanı boşa harcamaz. Uyandırma kelimeleri de aynı dosyada saklanır, böylece sonraki oturumlarda "Berkan" gibi yeni çağrılar geçerli kalır. "Harman çıkış" (veya seçtiğiniz yeni uyandırma kelimesiyle "çıkış") dediğinizde oturum sonlanır.
 
-Konuşmalarınız da aynı hafızaya kaydedildiği için "daha önce ne konuşmuştuk" gibi sorulara Harman son diyalogların özetini vererek yanıt verebilir. Ekranda açık olan içerikleri anlaması gerekiyorsa `ekran_oku` ile OCR sonuçlarını okuyabilir, `ekran_cevir` komutuyla görüntüdeki metni Türkçe'ye çevirebilir, `ekran_son` ile de en son analiz ettiği içeriği tekrar hatırlatabilir. Bu komutlar Google'ın çeviri servisinden yararlandığı için aktif bir internet bağlantısı gerektirir.
+Konuşmalarınız da aynı hafızaya kaydedildiği için "daha önce ne konuşmuştuk" gibi sorulara Harman son diyalogların özetini vererek yanıt verebilir. Ekranda açık olan içerikleri anlaması gerekiyorsa `ekran_oku` ile OCR sonuçlarını okuyabilir, `ekran_cevir` komutuyla görüntüdeki metni Türkçe'ye çevirebilir, `ekran_son` ile de en son analiz ettiği içeriği tekrar hatırlatabilir. İhtiyaç halinde `ekran_tikla` komutuyla belirttiğiniz metni (veya dosya yolunu verdiğiniz bir görseli) bulur ve otomatik olarak üzerine tıklar. Bu komutlar Google'ın çeviri servisinden yararlandığı için aktif bir internet bağlantısı gerektirir.
 
 Bir görev başarısız olursa Harman size "tekrar denememi ister misin?" diye sorar; onayınızla birlikte yeni yollar araştırır, başarılı olursa sonucu kaydeder ve bir dahaki sefere aynı görevi beklemeden gerçekleştirir.
 
