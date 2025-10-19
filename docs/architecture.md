@@ -18,8 +18,10 @@ assistant/
 │   ├── excel.py          # openpyxl tabanlı Excel otomasyonu
 │   ├── system.py         # Pano, ekran görüntüsü, medya, ses, yeniden başlatma ve PowerShell kontrolü
 │   ├── spotify.py        # Spotify masaüstünü yerel kısayollarla kontrol eder
+│   ├── vision.py         # OCR temelli ekran okuma ve çeviri yardımcıları
 │   └── web.py            # Tarayıcı açma, arama ve medya komutları
 ├── learning/
+│   ├── conversation.py   # Konuşmaları ve kullanıcı tercihlerinin hafızası
 │   └── knowledge.py      # Kalıcı bilgi deposu ve öğrenme yöneticisi
 ├── speech/
 │   └── speech.py         # pyttsx3 + ElevenLabs ses sentezi ve speech_recognition sarmalayıcıları
@@ -62,7 +64,9 @@ assistant/
 
 - `SpeechRecognizer.listen` metodu Google Speech API'yi kullanır; ortam gürültüsüne uyum sağlamak için dinamik eşik ayarı, daha uzun bekleme süresi ve alternatif sonuç kontrolü ile Türkçe kelimelerin kaçırılması azaltılır.
 - `SpeechSynthesizer.speak`, çevrimdışı senaryolar için `pyttsx3`, çevrimiçi senaryolar için ise otomatik Türkçe ses seçimiyle ElevenLabs TTS üzerinden çıktı üretir. Ses kimliği 404 döndürürse katalogdan başka seçenekler denenir ve gerekirse varsayılan `21m00Tcm4TlvDq8ikWAM` kimliğine geri dönülür.
-- Wake-word işleyici, kullanıcı duygusuna göre neşeli/esprili/kararlı yanıtlar oluşturur, tercih ettiğiniz yeni uyandırma kelimelerini kalıcı olarak saklar ve kısa süreli sohbet modunda yeniden seslenmenizi beklemeden sizi dinlemeye devam eder.
+- Wake-word işleyici, kullanıcı duygusuna göre neşeli/esprili/kararlı yanıtlar oluşturur, tercih ettiğiniz yeni uyandırma kelimelerini kalıcı olarak saklar ve kısa süreli sohbet modunda yeniden seslenmenizi beklemeden sizi dinlemeye devam eder. Başarısızlık halinde izin ister, kabul edilirse Gemini ile yeni çözüm araştırır.
+- Konuşma hafızası modülü, diyalog özetlerini ve görev sonuçlarını kaydederek “daha önce ne konuştuk” gibi takip sorularını yanıtlamayı sağlar.
+- `automation.vision` modülü, ekran görüntülerini OCR ile okur ve `googletrans` yardımıyla çeviri üretir.
 
 ## Öğrenme Döngüsü
 

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import os
 import platform
 import shutil
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, List, Optional
+from typing import Iterable, List, Optional, Sequence
 
 
 def _ensure_windows() -> None:
@@ -127,29 +130,139 @@ def find_application_candidates(query: str, limit: int = 20) -> List[Path]:
     return unique
 
 
-def terminate_process(identifier: str) -> bool:
-    """Terminate a process by name or PID.
+@dataclass
+class ProcessTerminationResult:
+    success: bool
+    image: Optional[str] = None
+    message: Optional[str] = None
 
-    Returns ``True`` when Windows reports success.
-    """
+
+def _list_process_images() -> List[str]:
+    result = subprocess.run(
+        ["tasklist", "/FO", "CSV"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="ignore",
+    )
+    if result.returncode != 0:
+        return []
+    reader = csv.reader(io.StringIO(result.stdout))
+    next(reader, None)
+    images: List[str] = []
+    for row in reader:
+        if not row:
+            continue
+        images.append(row[0].strip())
+    return images
+
+
+def _normalise_identifier(identifier: str) -> str:
+    return identifier.strip().strip('"').strip()
+
+
+def _candidate_images(identifier: str) -> List[str]:
+    base = _normalise_identifier(identifier)
+    if not base:
+        return []
+    candidates: List[str] = []
+    raw = base
+    if raw.lower().endswith(".exe"):
+        candidates.append(raw)
+        raw = raw[:-4]
+    else:
+        candidates.append(f"{raw}.exe")
+        candidates.append(raw)
+
+    collapsed = raw.replace(" ", "")
+    if collapsed and collapsed not in candidates:
+        candidates.append(collapsed)
+        candidates.append(f"{collapsed}.exe")
+
+    tokens = [token for token in raw.replace("-", " ").split() if token]
+    for token in tokens:
+        if token not in candidates:
+            candidates.append(token)
+        exe_token = f"{token}.exe"
+        if exe_token not in candidates:
+            candidates.append(exe_token)
+
+    return [candidate for candidate in candidates if candidate]
+
+
+def _is_process_running(image: str, images: Optional[Sequence[str]] = None) -> bool:
+    lookup = image.lower()
+    pool = images if images is not None else _list_process_images()
+    return any(item.lower() == lookup for item in pool)
+
+
+def terminate_process(identifier: str) -> ProcessTerminationResult:
+    """Terminate a process by name or PID with verification."""
 
     _ensure_windows()
 
     try:
         int(identifier)
         args = ["taskkill", "/PID", identifier, "/F"]
+        result = subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+        )
+        success = result.returncode == 0
+        message = result.stderr.strip() or result.stdout.strip() or None
+        return ProcessTerminationResult(success=success, image=None, message=message)
     except ValueError:
-        args = ["taskkill", "/IM", identifier, "/F"]
+        pass
 
+    images = _list_process_images()
+    candidates = _candidate_images(identifier)
+    attempted: List[str] = []
+    for candidate in candidates:
+        matched = None
+        for image in images:
+            if image.lower() == candidate.lower():
+                matched = image
+                break
+        if matched is None:
+            continue
+        attempted.append(matched)
+        result = subprocess.run(
+            ["taskkill", "/IM", matched, "/F"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+        )
+        if result.returncode == 0 and not _is_process_running(matched):
+            return ProcessTerminationResult(success=True, image=matched)
+
+    if attempted:
+        return ProcessTerminationResult(
+            success=False,
+            image=attempted[-1],
+            message="İşlem kapatılamadı, farklı bir ad deneyin.",
+        )
+
+    # Last resort attempt with the original identifier
     result = subprocess.run(
-        args,
+        ["taskkill", "/IM", identifier, "/F"],
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="ignore",
     )
-    return result.returncode == 0
+    success = result.returncode == 0
+    message = result.stderr.strip() or result.stdout.strip() or None
+    return ProcessTerminationResult(success=success, image=None, message=message)
 
 
-__all__ = ["launch_application", "terminate_process", "find_application_candidates"]
+__all__ = [
+    "launch_application",
+    "terminate_process",
+    "find_application_candidates",
+    "ProcessTerminationResult",
+]
 

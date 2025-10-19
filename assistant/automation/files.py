@@ -218,12 +218,16 @@ def _known_folder(guid: str, fallback: Path) -> Path:
 
 def _desktop_path() -> Path:
     fallback = _user_home() / "Desktop"
-    return _known_folder("B4BFCC3A-DB2C-424C-B029-7FE99A87C641", fallback)
+    path = _known_folder("B4BFCC3A-DB2C-424C-B029-7FE99A87C641", fallback)
+    path = _strip_concatenated_suffix(path)
+    return _repair_concatenated_parts(path)
 
 
 def _documents_path() -> Path:
     fallback = _user_home() / "Documents"
-    return _known_folder("FDD39AD0-238F-46AF-ADB4-6C85480369C7", fallback)
+    path = _known_folder("FDD39AD0-238F-46AF-ADB4-6C85480369C7", fallback)
+    path = _strip_concatenated_suffix(path)
+    return _repair_concatenated_parts(path)
 
 
 _SPECIAL_LOCATION_PATTERNS: list[tuple[re.Pattern[str], Path]] = [

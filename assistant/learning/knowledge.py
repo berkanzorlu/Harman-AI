@@ -100,6 +100,17 @@ class LearningManager:
             return
         self.store.remember("application.launch", name, {"path": path})
 
+    def recall_process(self, name: str) -> Optional[str]:
+        record = self.store.recall("application.terminate", name)
+        if record:
+            return record.get("image") or None
+        return None
+
+    def remember_process(self, name: str, image: str) -> None:
+        if not image:
+            return
+        self.store.remember("application.terminate", name, {"image": image})
+
     def discover_application(self, name: str) -> Optional[str]:
         try:
             from assistant.automation.apps import find_application_candidates

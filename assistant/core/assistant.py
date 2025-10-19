@@ -111,7 +111,7 @@ class JarvisAssistant:
     # Bootstrap
     # ------------------------------------------------------------------
     def _bootstrap_default_commands(self) -> None:
-        from assistant.automation import apps, excel, files, spotify, system, web
+        from assistant.automation import apps, excel, files, spotify, system, vision, web
 
         def help_handler(_: CommandContext) -> str:
             lines = ["Kullanabileceğiniz komutlar:"]
@@ -165,10 +165,24 @@ class JarvisAssistant:
             target = ctx.get("0")
             if not target:
                 return "Kapatmak istediğiniz uygulamayı belirtmelisiniz."
-            closed = apps.terminate_process(target)
-            if closed:
+            learning = cast(Optional[LearningManager], ctx.data.get("learning_manager"))
+            identifier = target
+            if learning:
+                remembered = learning.recall_process(target)
+                if remembered:
+                    identifier = remembered
+            result = apps.terminate_process(identifier)
+            if not result.success and learning and identifier != target:
+                result = apps.terminate_process(target)
+            if result.success:
+                image = result.image or identifier
+                if learning:
+                    learning.remember_process(target, image)
                 return f"{target} kapatıldı."
-            return f"{target} süreci bulunamadı veya kapatılamadı."
+            detail = result.message or "Süreç kapatılamadı."
+            if learning:
+                learning.store.remember("application.terminate.failures", target, {"detail": detail})
+            raise CommandFailed(f"{target} kapatılamadı: {detail}")
 
         def search_handler(ctx: CommandContext) -> str:
             term = ctx.get("0") or ""
@@ -449,6 +463,34 @@ class JarvisAssistant:
                 return f"YouTube'da {opened} açılıyor."
             return "YouTube arama sayfası açıldı."
 
+        def screen_read_handler(ctx: CommandContext) -> str:
+            language = ctx.get("0", "tur+eng")
+            try:
+                text, path = vision.capture_screen_text(language=language)
+            except vision.ScreenInsightUnavailable as exc:
+                raise CommandFailed(str(exc))
+            finally:
+                if "path" in locals() and path:
+                    try:
+                        Path(path).unlink(missing_ok=True)
+                    except OSError:
+                        pass
+            return text
+
+        def screen_translate_handler(ctx: CommandContext) -> str:
+            target_lang = ctx.get("0", "tr")
+            try:
+                translated = vision.translate_screen(target_language=target_lang)
+            except vision.ScreenInsightUnavailable as exc:
+                raise CommandFailed(str(exc))
+            return f"Ekran çevirisi ({target_lang}):\n{translated}"
+
+        def screen_last_handler(_: CommandContext) -> str:
+            _, text, _ = vision.last_capture()
+            if text:
+                return f"Son ekran kaydı:\n{text}"
+            return "Henüz ekran görüntüsü analiz edilmedi."
+
         self.register_many(
             [
                 Command("yardim", "Komut listesini gösterir.", help_handler, aliases=("help",)),
@@ -520,6 +562,14 @@ class JarvisAssistant:
                     spotify_now_playing_handler,
                     aliases=("spotify_now", "spotify_info"),
                 ),
+                Command("ekran_oku", "Ekrandaki metni OCR ile okur.", screen_read_handler, aliases=("screen_read",)),
+                Command(
+                    "ekran_cevir",
+                    "Ekran metnini belirtilen dile çevirir.",
+                    screen_translate_handler,
+                    aliases=("screen_translate",),
+                ),
+                Command("ekran_son", "Son ekran analizini tekrarlar.", screen_last_handler, aliases=("screen_last",)),
             ]
         )
 

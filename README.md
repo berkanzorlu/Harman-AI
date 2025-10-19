@@ -17,9 +17,12 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🖱️ **Fare & ⌨️ Klavye Komutları** – PyAutoGUI ile fare hareketi, tıklama, kaydırma ve klavye kısayollarını sesle tetikleme (`assistant.automation.system`).
 - 🎶 **Spotify Entegrasyonu** – Masaüstü uygulamasını yerel kısayollarla açar, oynatır/durdurur, parça atlar, favori ekler ve çalan şarkıyı öğrenmeye çalışır (`assistant.automation.spotify`).
 - 🧠 **Öğrenen Hafıza** – Başarısız komutlarda uygulama yollarını veya çok adımlı çözümleri keşfeder; yeni komut dizilerini ve kullanıcı tercihlerini `~/.harman/knowledge.json` içinde saklar (`assistant.learning`).
+- 🗣️ **Konuşma Hafızası** – Önceki diyalogları ve sonuçlarını hatırlayıp “ne konuşmuştuk” gibi sorulara özet verir, kişisel hitap tercihlerinizi saklar (`assistant.learning.conversation`).
 - ⚡ **Gemini Tabanlı Öğrenme** – Bilinmeyen görevlerde Gemini planlayıcısı yeni komut dizileri veya PowerShell talimatları üretip kalıcı hafızaya ekler.
 - 🔊 **Sesli Etkileşim Arayüzleri** – ElevenLabs Türkçe doğal ses seçimi, `pyttsx3` yedeği ve duygusal ton seçimi (`assistant.speech`).
 - 🗣️ **Duygu Odaklı Diyalog** – Gemini planlayıcısının ürettiği doğal konuşmalar ve duygusal tepkilerle sohbet hissi (`assistant.voice`).
+- 👁️‍🗨️ **Ekran Analizi & Çeviri** – Anlık ekran görüntüsünü OCR ile okuyup Türkçe'ye çevirebilir, son analizleri tekrar hatırlatır (`assistant.automation.vision`).
+- 🔁 **Başarısız Komutlarda Geri Bildirim** – Harman görevi tamamlayamadığında nedenini bildirir, izin alırsa araştırıp yeniden dener ve öğrendiğini kaydeder (`assistant.voice`).
 - 🤖 **Gemini Planlayıcısı** – Doğal dil komutlarını komut setine dönüştürmek için Google Gemini 2.5 Flash entegrasyonu (`assistant.ai`).
 - 🖼️ **OCR** ve 📄 **PDF** gibi isteğe bağlı eklentiler (`assistant.plugins`).
 - 💡 **CLI Deneyimi** – Terminal üzerinden tek komut veya etkileşimli kullanım (`python -m assistant.cli`).
@@ -96,6 +99,9 @@ python -m assistant.cli --interactive
 - `spotify_necalıyor`
 - `web_resmi "Türkiye Jokey Kulübü resmi sitesi"`
 - `youtube_oynat "Ankara at yarışı"`
+- `ekran_oku`
+- `ekran_cevir en`
+- `ekran_son`
 
 `medya` komutu aşağıdaki eylemleri kabul eder: `oynat`, `durdur`, `duraklat`, `sonraki`, `onceki`, `sesi_artir`, `sesi_azalt`, `sessiz`.
 
@@ -135,6 +141,10 @@ Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden geli
 Asistan açıldığında ElevenLabs üzerinden sizi doğal bir Türkçe sesle karşılar. Varsayılan olarak "Harman" diyerek uyandırabilirsiniz; ayrıca "Artık sana Berkan diye seslenmek istiyorum" gibi bir cümle kurduğunuzda bu tercih kalıcı hafızaya eklenir ve bir sonraki oturumda da geçerli olur. Harman konuşmanız bitene kadar bekler, cevabını verdikten sonra kısa süre daha aktif kalarak ek sorularınızı siz yeniden seslenmeden dinler. Gemini planlayıcısı gerektiğinde birden fazla komutu sırayla üretip çalıştırır; Harman istediğiniz web sayfalarını açar, YouTube videolarını başlatır, dosya/klasör oluşturur, Spotify'ı yönetir, medya ve sistem sesini ayarlar, zamanlanmış yeniden başlatmalar oluşturur, PowerShell komutları çalıştırır veya HTML bakım sayfası hazırlayabilir. Komut üretilemediğinde duygunuza göre neşeli, esprili, kararlı ya da empatik bir üslupla sohbet ederek yanıt verir.
 
 Harman bir komutu yerine getiremediğinde (örneğin "Epic Games" uygulamasını bulamamak veya "15 saniye sonra yeniden başlat" talimatını tanımlayamamak gibi) önce Windows'taki Start Menu kısayollarını ve yaygın program dizinlerini tarayarak yeni yollar keşfetmeye çalışır, ardından Gemini planlayıcısını "öğrenme" modunda çağırarak mevcut komutlardan veya `powershell` aracından yeni bir çözüm çıkarır. Başarılı olduğunda komut dizisini `~/.harman/knowledge.json` dosyasına kaydeder (Windows'ta varsayılan olarak `C:\Users\<kullanıcı>\.harman\knowledge.json`); aynı komutu tekrar verdiğinizde önce bu bilgiye başvurarak zamanı boşa harcamaz. Uyandırma kelimeleri de aynı dosyada saklanır, böylece sonraki oturumlarda "Berkan" gibi yeni çağrılar geçerli kalır. "Harman çıkış" (veya seçtiğiniz yeni uyandırma kelimesiyle "çıkış") dediğinizde oturum sonlanır.
+
+Konuşmalarınız da aynı hafızaya kaydedildiği için "daha önce ne konuşmuştuk" gibi sorulara Harman son diyalogların özetini vererek yanıt verebilir. Ekranda açık olan içerikleri anlaması gerekiyorsa `ekran_oku` ile OCR sonuçlarını okuyabilir, `ekran_cevir` komutuyla görüntüdeki metni Türkçe'ye çevirebilir, `ekran_son` ile de en son analiz ettiği içeriği tekrar hatırlatabilir. Bu komutlar Google'ın çeviri servisinden yararlandığı için aktif bir internet bağlantısı gerektirir.
+
+Bir görev başarısız olursa Harman size "tekrar denememi ister misin?" diye sorar; onayınızla birlikte yeni yollar araştırır, başarılı olursa sonucu kaydeder ve bir dahaki sefere aynı görevi beklemeden gerçekleştirir.
 
 > **Sesli çıktı notu:** ElevenLabs entegrasyonu, Türkçe destekleyen bir sesi otomatik seçer ve akıcı konuşma için sesi PCM formatında yayınlar. Bunun çalışabilmesi için `PyAudio` kütüphanesinin yüklü olması ve ses aygıtlarınızın Windows tarafından tanınması gerekir. Sağlanan ses kimliği 404 döndürürse asistan otomatik olarak erişilebilir başka bir Türkçe sesi dener ve gerekirse varsayılan `21m00Tcm4TlvDq8ikWAM` kimliğine geri döner; tüm denemeler başarısız olursa sistem `pyttsx3` yedek sesine geri döner.
 

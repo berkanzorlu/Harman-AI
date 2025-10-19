@@ -14,6 +14,7 @@ from typing import Any, Iterable, List, Optional, Sequence, Set, Tuple
 from assistant.ai import GeminiPlanner, PlannerResult, PlannerUnavailable
 from assistant.core.assistant import JarvisAssistant, UnknownCommandError
 from assistant.core.context import AssistantContext
+from assistant.learning import ConversationMemory
 from assistant.speech.speech import SpeechEngineUnavailable, SpeechRecognizer, SpeechSynthesizer
 
 DEFAULT_WAKE_WORD = "harman"
@@ -25,6 +26,9 @@ CHEERFUL_WORDS = {"harika", "süper", "mutluyum", "şahane", "teşekkür"}
 SAD_WORDS = {"üzgün", "mutsuz", "kötü", "canım sıkkın", "moralim bozuk"}
 ANGRY_WORDS = {"çabuk", "hemen", "sinirliyim", "öfkeliyim", "neden"}
 HUMOR_WORDS = {"şaka", "espri", "guldur", "komik"}
+
+POSITIVE_REPLIES = {"evet", "olur", "lütfen", "tabii", "tekrar", "dene", "tamam", "başla"}
+NEGATIVE_REPLIES = {"hayır", "yok", "gerek", "istemem", "boşver", "hayir", "dur"}
 
 
 def _detect_emotion(text: str) -> str:
@@ -72,6 +76,16 @@ def _style_reply(base: str, emotion: str) -> str:
             ]
         )
     return base
+
+
+def _is_positive_reply(text: str) -> bool:
+    lowered = text.lower()
+    return any(word in lowered for word in POSITIVE_REPLIES)
+
+
+def _is_negative_reply(text: str) -> bool:
+    lowered = text.lower()
+    return any(word in lowered for word in NEGATIVE_REPLIES)
 
 
 def _normalize_token(text: str) -> str:
@@ -197,6 +211,53 @@ def _compose_reply(
     return _style_reply(base, emotion)
 
 
+def _handle_memory_request(text: str, memory: ConversationMemory) -> Optional[str]:
+    lowered = text.lower().strip()
+    if not lowered:
+        return None
+    if "ne konuştuk" in lowered or "konuşmayı hatırla" in lowered or "hatırlıyor musun" in lowered:
+        return memory.summary()
+    if "son konuşma" in lowered or "en son ne" in lowered or "ben sana ne" in lowered:
+        entries = memory.recent(1)
+        if not entries:
+            return "Henüz kayıtlı bir konuşmamız yok."
+        last = entries[-1]
+        durum = "başarılı" if last.success else "başarısız"
+        return f"En son {durum} görevde sen '{last.user}' dedin, ben de '{last.assistant}' yanıtını verdim."
+    if "geçmiş" in lowered and "konuş" in lowered:
+        return memory.summary(limit=3)
+    return None
+
+
+def _ask_retry(
+    recognizer: SpeechRecognizer,
+    synthesizer: SpeechSynthesizer,
+    prompt: str = "Bu işlemi başaramadım, tekrar denememi ister misin?",
+) -> Tuple[bool, Optional[str]]:
+    try:
+        synthesizer.speak(prompt)
+    except SpeechEngineUnavailable as exc:
+        print(f"Ses sentezinde hata: {exc}")
+        print(f"Harman: {prompt}")
+    else:
+        print(f"Harman: {prompt}")
+    try:
+        answer = recognizer.listen(timeout=12)
+    except SpeechEngineUnavailable:
+        return False, None
+    except Exception as exc:  # pragma: no cover - runtime guard
+        print(f"Dinleme sırasında hata oluştu: {exc}")
+        return False, None
+    answer = answer.strip()
+    if answer:
+        print(f"Kullanıcı: {answer}")
+    if answer and _is_positive_reply(answer):
+        return True, answer
+    if answer and _is_negative_reply(answer):
+        return False, answer
+    return False, answer
+
+
 def _available_commands(assistant: JarvisAssistant) -> List[str]:
     return [command.name for command in assistant.registry.all()]
 
@@ -265,6 +326,7 @@ def run_voice_assistant() -> int:
     context.enable("system.input")
 
     assistant = JarvisAssistant(context=context)
+    conversation_memory = ConversationMemory(assistant.knowledge)
     recognizer = SpeechRecognizer()
     synthesizer = SpeechSynthesizer(
         elevenlabs_api_key=os.getenv("ELEVENLABS_API_KEY"),
@@ -365,41 +427,57 @@ def run_voice_assistant() -> int:
         plan: PlannerResult | None = None
         command_feedback: str | None = None
         response_success = True
+        executed_command: Optional[str] = None
 
-        if planner is not None:
-            try:
-                plan = planner.plan(command_text)
-            except PlannerUnavailable as exc:
-                print(f"Gemini planlayıcısı pasif hale getirildi: {exc}")
-                planner = None
-        if plan is None and planner is None:
-            try:
-                response = assistant.handle_text(command_text)
-                command_feedback = response.text
-                response_success = response.success
-            except UnknownCommandError:
-                command_feedback = None
-                response_success = False
-        elif plan is not None and plan.command:
-            try:
-                response = assistant.handle_text(plan.command)
-                command_feedback = response.text
-                response_success = response.success
-            except UnknownCommandError:
-                command_feedback = None
-                response_success = False
+        memory_reply = _handle_memory_request(command_text, conversation_memory)
+        if memory_reply is not None:
+            plan = PlannerResult(say=memory_reply)
+        else:
+            if planner is not None:
+                try:
+                    plan = planner.plan(command_text)
+                except PlannerUnavailable as exc:
+                    print(f"Gemini planlayıcısı pasif hale getirildi: {exc}")
+                    planner = None
+            if plan is None and planner is None:
+                try:
+                    response = assistant.handle_text(command_text)
+                except UnknownCommandError:
+                    command_feedback = None
+                    response_success = False
+                else:
+                    command_feedback = response.text
+                    response_success = response.success
+                    executed_command = response.command
+            elif plan is not None and plan.command:
+                executed_command = plan.command
+                try:
+                    response = assistant.handle_text(plan.command)
+                except UnknownCommandError:
+                    command_feedback = None
+                    response_success = False
+                else:
+                    command_feedback = response.text
+                    response_success = response.success
 
-        if command_feedback is None or not response_success:
-            learning_result = _attempt_learning(command_text, assistant, planner)
-            if learning_result is not None:
-                learned_success, learned_say, learned_feedback = learning_result
-                if learned_feedback:
-                    command_feedback = (
-                        f"{command_feedback}\n{learned_feedback}" if command_feedback else learned_feedback
-                    )
-                if learned_say:
-                    plan = PlannerResult(say=learned_say, command=(plan.command if plan else None))
-                response_success = learned_success
+        if memory_reply is None and (command_feedback is None or not response_success):
+            retry, retry_answer = _ask_retry(recognizer, synthesizer)
+            last_interaction = time.time()
+            conversation_active = True
+            if retry:
+                learning_result = _attempt_learning(command_text, assistant, planner)
+                if learning_result is not None:
+                    learned_success, learned_say, learned_feedback = learning_result
+                    if learned_feedback:
+                        command_feedback = (
+                            f"{command_feedback}\n{learned_feedback}" if command_feedback else learned_feedback
+                        )
+                    if learned_say:
+                        plan = PlannerResult(say=learned_say, command=(plan.command if plan else None))
+                    response_success = learned_success
+            else:
+                if retry_answer:
+                    command_feedback = command_feedback or "Görevi daha sonra tekrar deneyebiliriz."
 
         if command_feedback is None and (plan is None or not plan.say):
             command_feedback = _smalltalk_reply(command_text)
@@ -411,6 +489,22 @@ def run_voice_assistant() -> int:
             print(f"Ses sentezinde hata: {exc}")
             return 1
         print(f"Harman: {reply}")
+        metadata = {
+            "status": "success" if response_success else "failed",
+            "wake_word": "true" if activated else "false",
+        }
+        if plan and plan.command:
+            metadata["plan_command"] = plan.command
+        if executed_command:
+            metadata["executed_command"] = executed_command
+        if command_feedback:
+            metadata["feedback"] = command_feedback[:200]
+        conversation_memory.remember(
+            user_text=command_text or heard,
+            assistant_text=reply,
+            success=response_success,
+            metadata=metadata,
+        )
         last_interaction = time.time()
         conversation_active = True
 
