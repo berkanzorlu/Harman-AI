@@ -22,7 +22,7 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🧾 **Log & Debug Modu** – `debug_ac`, `debug_kapat` ve `debug_durum` komutları ayrıntılı logları açıp kapatır; çıktı hem konsola hem de `C:\harman\logs\assistant.log` (veya `harman_data/logs/assistant.log`) dosyasına yazılır.
 - 🗣️ **Konuşma Hafızası** – Önceki diyalogları ve sonuçlarını hatırlayıp “ne konuşmuştuk” gibi sorulara özet verir, kişisel hitap tercihlerinizi saklar (`assistant.learning.conversation`).
 - ⚡ **Gemini Tabanlı Öğrenme** – Bilinmeyen görevlerde Gemini planlayıcısı yeni komut dizileri veya PowerShell talimatları üretip kalıcı hafızaya ekler.
-- 🔊 **Sesli Etkileşim Arayüzleri** – ElevenLabs Türkçe doğal ses seçimi, `pyttsx3` yedeği, barge-in destekli `audio.tts_player` + `audio.mic_vad_monitor` bileşenleri ve duygusal ton seçimi (`assistant.speech`, `assistant.controller`).
+- 🔊 **Sesli Etkileşim Arayüzleri** – Gradio tabanlı yerel TTS istemcisi ( `/tts_generate` ), barge-in destekli `audio.tts_player` + `audio.mic_vad_monitor` bileşenleri ve duygusal ton seçimi (`assistant.speech`, `assistant.controller`).
 - 🧰 **Ses Modunda Oto-Gelişim Motoru** – Sesli oturumlar sırasında kaynak kodu tarayıp başarısız komutlardan ders çıkarır, gerekirse yeni yardımcı modüller üretir ve sürüm numarasını günceller (`assistant/self_improvement_engine.py`).
 - 🗣️ **Duygu Odaklı Diyalog** – Gemini planlayıcısının ürettiği doğal konuşmalar ve duygusal tepkilerle sohbet hissi (`assistant.voice`).
 - 👁️‍🗨️ **Ekran Analizi & Çeviri** – Anlık ekran görüntüsünü OCR ile okuyup Türkçe'ye çevirebilir, son analizleri tekrar hatırlatır (`assistant.automation.vision`).
@@ -150,19 +150,18 @@ Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden geli
 
 ### Sesli asistan modu
 
-1. Çalışma oturumunuzda gerekli API anahtarlarını ortam değişkeni olarak tanımlayın:
+1. Yerel TTS sunucunuzu başlatın ve HTTP üzerinden erişilebilir olduğundan emin olun (örnek: `http://127.0.0.1:7860/` adresinde çalışan Gradio uygulaması `/tts_generate` uç noktası ile metni sese çevirir).
+
+2. Çalışma oturumunuzda gerekli ortam değişkenlerini tanımlayın (varsayılanlar kullanılacaksa bu adım opsiyoneldir):
 
    ```powershell
-   setx ELEVENLABS_API_KEY "2fe2a951418acafdb30a99a3db6aa9abc56efe32cc52cead47dfc394d846f912"
-  rem ElevenLabs hesabınızda Türkçe etiketli bir ses yoksa doğrudan ID'yi kullanın
-  setx ELEVENLABS_VOICE_ID "21m00Tcm4TlvDq8ikWAM"
-  setx ELEVENLABS_VOICE "Belgin"
-   setx ELEVENLABS_LANGUAGE "tr"
+   setx TTS_ENDPOINT_URL "http://127.0.0.1:7860/"
+   setx TTS_SPEED "1.0"
+   setx TTS_PITCH "1.0"
    setx GEMINI_API_KEY "AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
    ```
 
-   > PowerShell yerine Komut İstemi kullanıyorsanız `set ELEVENLABS_API_KEY=...` sözdizimini tercih edin. macOS/Linux tarafında `export ELEVENLABS_API_KEY=...` şeklinde ayarlayabilirsiniz.
-> Harman önce `ELEVENLABS_VOICE_ID` ile belirtilen kimliği (varsayılanı `21m00Tcm4TlvDq8ikWAM`) kullanır, ardından hesabınızdaki "Belgin" gibi Türkçe adlarla eşleşmeye çalışır. Hesabınızdaki ses ID'sini ElevenLabs panelinden alıp bu değişkene yazmanız en güvenli yöntemdir.
+   > PowerShell yerine Komut İstemi kullanıyorsanız `set TTS_ENDPOINT_URL=...` sözdizimini tercih edin. macOS/Linux tarafında `export TTS_ENDPOINT_URL=...` şeklinde ayarlayabilirsiniz.
 > Spotify masaüstü kontrolü API gerektirmez; uygulamanın açık olması ve kısayolların çalışması yeterlidir.
 
 2. Mikrofon ve hoparlörünüzün erişilebilir olduğundan emin olun.
@@ -175,7 +174,7 @@ Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden geli
 
    Alternatif olarak `windows_setup.bat` betiğinden **[2] Sesli asistan (VOICE)** seçeneğini kullanabilirsiniz.
 
-   Asistan açıldığında ElevenLabs üzerinden sizi doğal bir Türkçe sesle karşılar. Varsayılan olarak "Harman" diyerek uyandırabilirsiniz; ayrıca "Artık sana Berkan diye seslenmek istiyorum" gibi bir cümle kurduğunuzda bu tercih kalıcı hafızaya eklenir ve bir sonraki oturumda da geçerli olur. Harman konuşmanız bitene kadar bekler, cevabını verdikten sonra kısa süre daha aktif kalarak ek sorularınızı siz yeniden seslenmeden dinler. Gemini planlayıcısı gerektiğinde birden fazla komutu sırayla üretip çalıştırır; Harman istediğiniz web sayfalarını açar, YouTube videolarını başlatır, dosya/klasör oluşturur, Spotify'ı yönetir, medya ve sistem sesini ayarlar, zamanlanmış yeniden başlatmalar oluşturur, PowerShell komutları çalıştırır, HTML bakım sayfası hazırlayabilir veya açıklamasını verdiğiniz logoları Gemini ile üretip `C:\harman\designs` klasörüne kaydedebilir. Komut üretilemediğinde duygunuza göre neşeli, esprili, kararlı ya da empatik bir üslupla sohbet ederek yanıt verir.
+   Asistan açıldığında yerel TTS sunucunuz üzerinden sizi doğal bir Türkçe sesle karşılar. Varsayılan olarak "Harman" diyerek uyandırabilirsiniz; ayrıca "Artık sana Berkan diye seslenmek istiyorum" gibi bir cümle kurduğunuzda bu tercih kalıcı hafızaya eklenir ve bir sonraki oturumda da geçerli olur. Harman konuşmanız bitene kadar bekler, cevabını verdikten sonra kısa süre daha aktif kalarak ek sorularınızı siz yeniden seslenmeden dinler. Gemini planlayıcısı gerektiğinde birden fazla komutu sırayla üretip çalıştırır; Harman istediğiniz web sayfalarını açar, YouTube videolarını başlatır, dosya/klasör oluşturur, Spotify'ı yönetir, medya ve sistem sesini ayarlar, zamanlanmış yeniden başlatmalar oluşturur, PowerShell komutları çalıştırır, HTML bakım sayfası hazırlayabilir veya açıklamasını verdiğiniz logoları Gemini ile üretip `C:\harman\designs` klasörüne kaydedebilir. Komut üretilemediğinde duygunuza göre neşeli, esprili, kararlı ya da empatik bir üslupla sohbet ederek yanıt verir.
 
 Harman bir komutu yerine getiremediğinde (örneğin "Epic Games" uygulamasını bulamamak veya "15 saniye sonra yeniden başlat" talimatını tanımlayamamak gibi) önce Windows'taki Start Menu kısayollarını ve yaygın program dizinlerini tarayarak yeni yollar keşfetmeye çalışır, ardından Gemini planlayıcısını "öğrenme" modunda çağırarak mevcut komutlardan veya `powershell` aracından yeni bir çözüm çıkarır. Başarılı olduğunda komut dizisini kalıcı hafıza dosyasına kaydeder: Windows'ta varsayılan olarak `C:\harman\knowledge.json`, diğer ortamlarda depo kökündeki `harman_data/knowledge.json`. Aynı komutu tekrar verdiğinizde önce bu bilgiye başvurarak zamanı boşa harcamaz. Uyandırma kelimeleri de aynı dosyada saklanır, böylece sonraki oturumlarda "Berkan" gibi yeni çağrılar geçerli kalır. "Harman çıkış" (veya seçtiğiniz yeni uyandırma kelimesiyle "çıkış") dediğinizde oturum sonlanır.
 
@@ -185,7 +184,7 @@ Kendi kendine gelişim için `self_guncelle` komutunu kullanarak küçük Python
 
 Bir görev gerçekten başarısız olursa Harman size "tekrar denememi ister misin?" diye sorar; onayınızla birlikte yeni yollar araştırır, başarılı olursa sonucu kaydeder ve bir dahaki sefere aynı görevi beklemeden gerçekleştirir.
 
-> **Sesli çıktı notu:** ElevenLabs entegrasyonu, Türkçe destekleyen bir sesi otomatik seçer ve akıcı konuşma için MP3 akışlarını tercih eder; Windows'ta `ffmpeg` eksikse otomatik olarak PCM moduna geri döner. Bunun çalışabilmesi için `PyAudio`, `sounddevice` ve `webrtcvad` kütüphanelerinin yüklü olması ve ses aygıtlarınızın Windows tarafından tanınması gerekir. Sesli yardımcı konuşma sırasında ortamdaki insan sesini algıladığında (barge-in) TTS'i durdurur ve dinlemeye geçer; kısa gürültüler veya klavye sesleri filtrelenir. Sağlanan ses kimliği 404 döndürürse asistan otomatik olarak erişilebilir başka bir Türkçe sesi dener ve gerekirse varsayılan `21m00Tcm4TlvDq8ikWAM` kimliğine geri döner; tüm denemeler başarısız olursa sistem `pyttsx3` yedek sesine geri döner.
+> **Sesli çıktı notu:** Harman'ın TTS altyapısı Gradio `gradio_client` kütüphanesini kullanarak `/tts_generate` uç noktasına istek gönderir. Sunucu MP3 döndürüyorsa pydub ile PCM'e dönüştürülür; yalnızca WAV dönerse doğrudan PyAudio üzerinden çalınır. Yerel sunucudan yanıt gelmezse konuşma metni kaydedilir fakat ses üretilmez. Sağlıklı barge-in davranışı için `PyAudio`, `sounddevice` ve `webrtcvad` kütüphanelerinin kurulu, mikrofon/hoparlör aygıtlarınızın da Windows tarafından görülebilir olması gerekir.
 
 ## Mimari Özeti
 

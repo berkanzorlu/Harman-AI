@@ -8,7 +8,7 @@ Bu belge, Windows üzerinde tam kontrol sağlamayı hedefleyen Harman AI masaüs
 assistant/
 ├── audio/
 │   ├── mic_vad_monitor.py # webrtcvad + sounddevice tabanlı barge-in dinleme
-│   └── tts_player.py      # Durdurulabilir TTS oynatıcı (ElevenLabs/pyttsx3)
+│   └── tts_player.py      # Durdurulabilir TTS oynatıcı (Gradio tabanlı akış)
 ├── core/
 │   ├── assistant.py      # Komut kayıt ve yürütme altyapısı
 │   ├── command.py        # Komut soyutlaması ve bağlam nesneleri
@@ -37,7 +37,7 @@ assistant/
 │   └── ai_extensions/
 │       └── screen_brightness.py # `screen_brightness_control` ile gerçek parlaklık denetimi
 ├── speech/
-│   └── speech.py         # pyttsx3 + ElevenLabs ses sentezi, URL filtreleme ve speech_recognition sarmalayıcıları
+│   └── speech.py         # Gradio `gradio_client` + PyAudio tabanlı ses sentezi, URL filtreleme ve speech_recognition sarmalayıcıları
 ├── plugins/
 │   ├── pdf.py            # PyPDF2 ile PDF okuma
 │   └── ocr.py            # pytesseract tabanlı OCR
@@ -91,7 +91,7 @@ assistant/
 ## Sesli Asistan Entegrasyonu
 
 - `SpeechRecognizer.listen` metodu Google Speech API'yi kullanır; ortam gürültüsüne uyum sağlamak için dinamik eşik ayarı, daha uzun bekleme süresi ve alternatif sonuç kontrolü ile Türkçe kelimelerin kaçırılması azaltılır.
-- `SpeechSynthesizer.speak`, URL'leri temizleyip çevrimdışı senaryolar için `pyttsx3`, çevrimiçi senaryolar için ise otomatik Türkçe ses seçimiyle ElevenLabs TTS üzerinden çıktı üretir. Ses kimliği 404 döndürürse katalogdan başka seçenekler denenir ve gerekirse varsayılan `21m00Tcm4TlvDq8ikWAM` kimliğine geri dönülür.
+- `SpeechSynthesizer.speak`, URL'leri temizleyip `gradio_client` aracılığıyla `/tts_generate` uç noktasına istek gönderir; dönen MP3 veya WAV çıktıları PyAudio ile çalınır.
 - `assistant.controller.VoiceAssistantController`, `audio.tts_player` ve `audio.mic_vad_monitor` ile birlikte barge-in davranışını yönetir; `webrtcvad` yalnızca gerçek konuşmayı algıladığında TTS'i durdurur ve tekrar dinlemeyi başlatır.
 - Wake-word işleyici, kullanıcı duygusuna göre neşeli/esprili/kararlı yanıtlar oluşturur, tercih ettiğiniz yeni uyandırma kelimelerini kalıcı olarak saklar ve kısa süreli sohbet modunda yeniden seslenmenizi beklemeden sizi dinlemeye devam eder. Başarısızlık halinde izin ister, kabul edilirse Gemini ile yeni çözüm araştırır.
 - Konuşma hafızası modülü, diyalog özetlerini ve görev sonuçlarını kaydederek “daha önce ne konuştuk” gibi takip sorularını yanıtlamayı sağlar.

@@ -50,18 +50,15 @@ if not defined HARMAN_HOME (
     set "HARMAN_HOME=C:\harman"
 )
 
-REM Varsayilan API anahtarlari - ortam degiskeninizde yoksa atanin
-if not defined ELEVENLABS_API_KEY (
-    set "ELEVENLABS_API_KEY=2fe2a951418acafdb30a99a3db6aa9abc56efe32cc52cead47dfc394d846f912"
+REM Varsayilan TTS ve API ayarlari - ortam degiskeninizde yoksa atanin
+if not defined TTS_ENDPOINT_URL (
+    set "TTS_ENDPOINT_URL=http://127.0.0.1:7860/"
 )
-if not defined ELEVENLABS_VOICE_ID (
-    set "ELEVENLABS_VOICE_ID=21m00Tcm4TlvDq8ikWAM"
+if not defined TTS_SPEED (
+    set "TTS_SPEED=1.0"
 )
-if not defined ELEVENLABS_VOICE (
-    set "ELEVENLABS_VOICE=Belgin"
-)
-if not defined ELEVENLABS_LANGUAGE (
-    set "ELEVENLABS_LANGUAGE=tr"
+if not defined TTS_PITCH (
+    set "TTS_PITCH=1.0"
 )
 if not defined GEMINI_API_KEY (
     set "GEMINI_API_KEY=AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"

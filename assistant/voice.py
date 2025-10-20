@@ -40,6 +40,17 @@ POSITIVE_REPLIES = {"evet", "olur", "lütfen", "tabii", "tekrar", "dene", "tamam
 NEGATIVE_REPLIES = {"hayır", "yok", "gerek", "istemem", "boşver", "hayir", "dur"}
 
 
+def _get_float_env(name: str, default: float) -> float:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    try:
+        return float(value)
+    except ValueError:
+        print(f"[UYARI] {name} değeri sayıya dönüştürülemedi, {default} kullanılacak.")
+        return default
+
+
 def _detect_emotion(text: str) -> str:
     lowered = text.lower()
     if any(word in lowered for word in SAD_WORDS):
@@ -359,10 +370,9 @@ def run_voice_assistant() -> int:
         conversation_memory = ConversationMemory(assistant.knowledge)
         recognizer = SpeechRecognizer()
         synthesizer = SpeechSynthesizer(
-            elevenlabs_api_key=os.getenv("ELEVENLABS_API_KEY"),
-            elevenlabs_voice=os.getenv("ELEVENLABS_VOICE") or None,
-            elevenlabs_voice_id=os.getenv("ELEVENLABS_VOICE_ID") or None,
-            elevenlabs_language=os.getenv("ELEVENLABS_LANGUAGE", "tr"),
+            tts_endpoint=os.getenv("TTS_ENDPOINT_URL", "http://127.0.0.1:7860/"),
+            tts_speed=_get_float_env("TTS_SPEED", 1.0),
+            tts_pitch=_get_float_env("TTS_PITCH", 1.0),
         )
         controller = VoiceAssistantController(synthesizer, recognizer)
 
