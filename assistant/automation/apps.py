@@ -10,8 +10,14 @@ import platform
 import shutil
 import subprocess
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
-from typing import Iterable, List, Optional, Sequence
+from typing import Iterable, Iterator, List, Optional, Sequence
+
+try:  # pragma: no cover - Windows only dependency
+    import winreg
+except ImportError:  # pragma: no cover - platform guard
+    winreg = None  # type: ignore
 
 
 LOGGER = logging.getLogger(__name__)
@@ -148,6 +154,128 @@ class ProcessTerminationResult:
     success: bool
     image: Optional[str] = None
     message: Optional[str] = None
+
+
+@dataclass
+class InstalledProgram:
+    name: str
+    uninstall_command: str
+    quiet_uninstall_command: Optional[str] = None
+    registry_path: Optional[str] = None
+
+
+def _iter_uninstall_entries() -> Iterator[InstalledProgram]:
+    if winreg is None:
+        return iter(())
+
+    uninstall_roots = [
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+        (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+    ]
+
+    def _enum_values(handle: "winreg.HKEYType") -> dict[str, str]:  # type: ignore[name-defined]
+        values: dict[str, str] = {}
+        index = 0
+        while True:
+            try:
+                value = winreg.EnumValue(handle, index)
+            except OSError:
+                break
+            values[str(value[0])] = str(value[1])
+            index += 1
+        return values
+
+    def _walk(root: "winreg.HKEYType", sub_path: str) -> Iterator[InstalledProgram]:  # type: ignore[name-defined]
+        try:
+            with winreg.OpenKey(root, sub_path) as key:
+                sub_count, _, _ = winreg.QueryInfoKey(key)
+                for idx in range(sub_count):
+                    try:
+                        sub_name = winreg.EnumKey(key, idx)
+                        with winreg.OpenKey(key, sub_name) as subkey:
+                            values = _enum_values(subkey)
+                    except OSError:
+                        continue
+                    display = values.get("DisplayName")
+                    if not display:
+                        continue
+                    uninstall = values.get("QuietUninstallString") or values.get("UninstallString")
+                    if not uninstall:
+                        continue
+                    yield InstalledProgram(
+                        name=display,
+                        uninstall_command=uninstall,
+                        quiet_uninstall_command=values.get("QuietUninstallString"),
+                        registry_path=f"{sub_path}\\{sub_name}",
+                    )
+        except OSError:
+            return  # pragma: no cover - registry path missing
+
+    def _generator() -> Iterator[InstalledProgram]:
+        for root, path in uninstall_roots:
+            yield from _walk(root, path)
+
+    return _generator()
+
+
+def uninstall_application(program_name: str) -> str:
+    """Uninstall the first program whose display name contains ``program_name``."""
+
+    _ensure_windows()
+
+    if winreg is None:
+        raise RuntimeError("winreg modülü mevcut değil, kayıt defterine erişilemiyor.")
+
+    query = program_name.strip().lower()
+    if not query:
+        raise RuntimeError("Kaldırmak istediğiniz program adını belirtmelisiniz.")
+
+    LOGGER.debug("Program kaldırma isteği: %s", query)
+    candidates: List[InstalledProgram] = []
+    for entry in _iter_uninstall_entries():
+        if query in entry.name.lower():
+            candidates.append(entry)
+    if not candidates:
+        raise RuntimeError(f"'{program_name}' adına sahip bir program bulunamadı.")
+
+    chosen = candidates[0]
+    command = chosen.quiet_uninstall_command or chosen.uninstall_command
+    command = command.strip()
+    if not command:
+        raise RuntimeError(f"{chosen.name} için kaldırma komutu bulunamadı.")
+
+    expanded = os.path.expandvars(command)
+    LOGGER.debug("Kaldırma komutu yürütülüyor: %s", expanded)
+
+    timestamp = datetime.utcnow().strftime("%Y%m%d-%H%M%S")
+    log_hint = f"{chosen.registry_path or 'bilinmeyen_yol'}@{timestamp}"
+
+    try:
+        completed = subprocess.run(
+            ["cmd.exe", "/c", expanded],
+            capture_output=True,
+            text=False,
+            creationflags=_CREATE_NO_WINDOW,
+        )
+    except OSError as exc:  # pragma: no cover - runtime guard
+        raise RuntimeError(f"Kaldırma komutu başlatılamadı: {exc}") from exc
+
+    stdout = (completed.stdout or b"").decode("utf-8", errors="ignore").strip()
+    stderr = (completed.stderr or b"").decode("utf-8", errors="ignore").strip()
+    LOGGER.debug(
+        "Program kaldırma sonucu: exit=%s, stdout=%s, stderr=%s, registry=%s",
+        completed.returncode,
+        stdout,
+        stderr,
+        log_hint,
+    )
+
+    if completed.returncode != 0:
+        message = stderr or stdout or f"Çıkış kodu {completed.returncode}"
+        raise RuntimeError(f"{chosen.name} kaldırılırken hata oluştu: {message}")
+
+    return f"{chosen.name} başarıyla kaldırıldı."
 
 
 def _list_process_images() -> List[str]:
@@ -296,6 +424,8 @@ __all__ = [
     "launch_application",
     "terminate_process",
     "find_application_candidates",
+    "uninstall_application",
     "ProcessTerminationResult",
+    "InstalledProgram",
 ]
 

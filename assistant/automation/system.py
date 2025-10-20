@@ -176,19 +176,25 @@ def run_powershell(command: str, wait: bool = True) -> str:
     command = command.strip()
     if not command:
         raise RuntimeError("Çalıştırılacak PowerShell komutu boş olamaz.")
+    utf8_prefix = (
+        "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;"
+        "$OutputEncoding=[System.Text.Encoding]::UTF8;"
+    )
     args = [
         "powershell",
         "-NoProfile",
         "-ExecutionPolicy",
         "Bypass",
         "-Command",
-        command,
+        utf8_prefix + command,
     ]
     if wait:
         completed = subprocess.run(
             args,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             creationflags=_CREATE_NO_WINDOW,
         )
         if completed.returncode != 0:

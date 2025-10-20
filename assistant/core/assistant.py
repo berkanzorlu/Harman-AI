@@ -237,6 +237,24 @@ class JarvisAssistant:
                 learning.store.remember("application.terminate.failures", target, {"detail": detail})
             raise CommandFailed(f"{target} kapatılamadı: {detail}")
 
+        def uninstall_app_handler(ctx: CommandContext) -> str:
+            target = ctx.get("0") or ctx.get("target")
+            if not target:
+                return "Kaldırmak istediğiniz programın adını belirtmelisiniz."
+            try:
+                message = apps.uninstall_application(target)
+            except RuntimeError as exc:
+                if learning := cast(Optional[LearningManager], ctx.data.get("learning_manager")):
+                    learning.store.remember(
+                        "application.uninstall.failures",
+                        target,
+                        {"detail": str(exc)},
+                    )
+                raise CommandFailed(str(exc))
+            if learning := cast(Optional[LearningManager], ctx.data.get("learning_manager")):
+                learning.store.remember("application.uninstall.success", target, {"detail": message})
+            return message
+
         def search_handler(ctx: CommandContext) -> str:
             term = ctx.get("0") or ""
             base = ctx.get("1")
@@ -602,6 +620,12 @@ class JarvisAssistant:
                 Command("baglam", "Etkin yetenekleri listeler.", context_handler, aliases=("context",)),
                 Command("uygulama_ac", "Uygulama veya dosya açar.", open_app_handler, aliases=("open",)),
                 Command("uygulama_kapat", "Belirtilen süreci kapatır.", close_app_handler, aliases=("close",)),
+                Command(
+                    "uygulama_kaldir",
+                    "Belirtilen programı kaldırır.",
+                    uninstall_app_handler,
+                    aliases=("program_kaldir", "uninstall"),
+                ),
                 Command("dosya_ara", "Dosya sisteminde arama yapar.", search_handler, aliases=("search",)),
                 Command("dosya_sil", "Dosyayı geri dönüşüm kutusuna taşır.", delete_handler, aliases=("delete",)),
                 Command("dosya_kalici_sil", "Dosyayı kalıcı olarak siler.", permanent_delete_handler, aliases=("delete_permanent",)),
