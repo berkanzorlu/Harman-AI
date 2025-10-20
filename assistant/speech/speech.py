@@ -166,10 +166,28 @@ class SpeechSynthesizer:
             LOGGER.warning("TTS isteği başarısız oldu: %s", exc)
             return None
 
-        for candidate in self._iter_result_paths(result):
+        candidates = list(self._iter_result_paths(result))
+        if not candidates:
+            LOGGER.warning("TTS sunucusu geçerli bir ses dosyası döndürmedi: %r", result)
+            return None
+
+        def _pick(ext: str) -> Optional[Path]:
+            for item in candidates:
+                if item.suffix.lower() == ext and item.is_file():
+                    return item
+            return None
+
+        # Gradio döndürdüğü değerlerde WAV ilk sırada gelebilir ancak MP3 genellikle
+        # PCM uyumlu olup doğrudan çalınabilir. Önce MP3 dosyasını tercih ediyoruz.
+        preferred = _pick(".mp3") or _pick(".wav")
+        if preferred is not None:
+            return preferred
+
+        for candidate in candidates:
             if candidate.is_file():
                 return candidate
-        LOGGER.warning("TTS sunucusu geçerli bir ses dosyası döndürmedi: %r", result)
+
+        LOGGER.warning("TTS sunucusu okunabilir bir dosya döndürmedi: %r", result)
         return None
 
     def _iter_result_paths(self, result: object) -> Iterable[Path]:
