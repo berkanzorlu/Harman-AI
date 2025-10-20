@@ -275,7 +275,12 @@ class JarvisAssistant:
             if not target:
                 return "Oluşturmak istediğiniz dosyanın yolunu belirtmelisiniz."
             content = " ".join(_collect_args(ctx, start=1))
-            file_path = files.create_file(target, content=content)
+            try:
+                file_path = files.create_file(target, content=content)
+            except FileExistsError:
+                return "Dosya zaten mevcut. Üzerine yazmak için farklı bir komut kullanın."
+            except RuntimeError as exc:
+                return f"Dosya oluşturulamadı: {exc}"
             return f"{file_path} dosyası oluşturuldu."
 
         def file_append_handler(ctx: CommandContext) -> str:

@@ -15,8 +15,19 @@ except ImportError:  # pragma: no cover - optional dependency
 
 try:  # pragma: no cover - optional dependency
     import pyautogui
+    try:
+        from pyautogui import FailSafeException  # type: ignore
+    except Exception:  # pragma: no cover - PyAutoGUI versions without explicit import
+        FailSafeException = Exception  # type: ignore
+    else:  # pragma: no branch - configuration executed once
+        # PyAutoGUI'nin güvenlik kısayolu Alt+F4 gibi komutlarda uygulamayı sonlandırmaması
+        # için güvenlik özelliğini kapatıyoruz. Fail-safe tetiklenirse yakalayıp kullanıcıya
+        # hata mesajı döndürüyoruz.
+        pyautogui.FAILSAFE = False
+        pyautogui.PAUSE = 0.0
 except ImportError:  # pragma: no cover - optional dependency
     pyautogui = None  # type: ignore
+    FailSafeException = Exception  # type: ignore
 
 try:  # pragma: no cover - optional dependency
     from comtypes import CLSCTX_ALL
@@ -28,6 +39,13 @@ except ImportError:  # pragma: no cover - optional dependency
     IAudioEndpointVolume = None  # type: ignore
     cast = None  # type: ignore
     POINTER = None  # type: ignore
+
+try:  # pragma: no cover - optional dependency
+    import ctypes
+    from ctypes import wintypes
+except Exception:  # pragma: no cover - optional availability
+    ctypes = None  # type: ignore
+    wintypes = None  # type: ignore
 
 
 WINDOWS_ONLY_MESSAGE = "Bu özellik yalnızca Windows üzerinde kullanılabilir."
@@ -185,7 +203,10 @@ def run_powershell(command: str, wait: bool = True) -> str:
 def move_mouse(x: float, y: float, duration: float = 0.0) -> None:
     if pyautogui is None:
         raise RuntimeError("pyautogui kütüphanesi eksik. `pip install pyautogui` komutunu çalıştırın.")
-    pyautogui.moveTo(x, y, duration=duration or 0.0)
+    try:
+        pyautogui.moveTo(x, y, duration=duration or 0.0)
+    except Exception as exc:  # pragma: no cover - runtime guard
+        raise _handle_pyautogui_exception(exc)
 
 
 def click_mouse(button: str = "left", clicks: int = 1, interval: float = 0.0) -> None:
@@ -194,19 +215,28 @@ def click_mouse(button: str = "left", clicks: int = 1, interval: float = 0.0) ->
     normalized = button.lower()
     if normalized not in {"left", "right", "middle"}:
         normalized = "left"
-    pyautogui.click(button=normalized, clicks=max(1, clicks), interval=max(0.0, interval))
+    try:
+        pyautogui.click(button=normalized, clicks=max(1, clicks), interval=max(0.0, interval))
+    except Exception as exc:  # pragma: no cover - runtime guard
+        raise _handle_pyautogui_exception(exc)
 
 
 def scroll_mouse(amount: int) -> None:
     if pyautogui is None:
         raise RuntimeError("pyautogui kütüphanesi eksik. `pip install pyautogui` komutunu çalıştırın.")
-    pyautogui.scroll(amount)
+    try:
+        pyautogui.scroll(amount)
+    except Exception as exc:  # pragma: no cover - runtime guard
+        raise _handle_pyautogui_exception(exc)
 
 
 def type_text(text: str, interval: float = 0.02) -> None:
     if pyautogui is None:
         raise RuntimeError("pyautogui kütüphanesi eksik. `pip install pyautogui` komutunu çalıştırın.")
-    pyautogui.write(text, interval=interval)
+    try:
+        pyautogui.write(text, interval=interval)
+    except Exception as exc:  # pragma: no cover - runtime guard
+        raise _handle_pyautogui_exception(exc)
 
 
 def press_keys(*keys: str) -> None:
@@ -215,10 +245,59 @@ def press_keys(*keys: str) -> None:
     normalized = [key.strip().lower() for key in keys if key]
     if not normalized:
         raise RuntimeError("Gönderilecek tuş bulunamadı.")
-    if len(normalized) == 1:
-        pyautogui.press(normalized[0])
-    else:
-        pyautogui.hotkey(*normalized)
+    combo = [key.replace("altgr", "alt") for key in normalized]
+    if {"alt", "f4"} <= set(combo):
+        close_foreground_window()
+        return
+    try:
+        if len(combo) == 1:
+            pyautogui.press(combo[0])
+        else:
+            pyautogui.hotkey(*combo)
+    except Exception as exc:  # pragma: no cover - runtime guard
+        raise _handle_pyautogui_exception(exc)
+
+
+def _handle_pyautogui_exception(exc: Exception) -> RuntimeError:
+    if "FailSafe" in exc.__class__.__name__ or (
+        "fail-safe" in str(exc).lower()
+    ) or ("mouse" in str(exc).lower() and "corner" in str(exc).lower()):
+        return RuntimeError(
+            "Güvenlik nedeniyle otomasyon iptal edildi; fareyi ekranın sol üst köşesine götürdünüz."
+        )
+    if FailSafeException is not None and isinstance(exc, FailSafeException):
+        return RuntimeError(
+            "Güvenlik nedeniyle otomasyon iptal edildi; fareyi ekranın sol üst köşesine götürdünüz."
+        )
+    return RuntimeError(f"Otomasyon işlemi başarısız oldu: {exc}")
+
+
+def close_foreground_window() -> None:
+    if platform.system() != "Windows":
+        raise RuntimeError(WINDOWS_ONLY_MESSAGE)
+    if ctypes is None or wintypes is None:
+        raise RuntimeError("Windows API erişimi için ctypes modülü gerekli.")
+
+    user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+    kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+    try:
+        user32.SetProcessDPIAware()  # type: ignore[attr-defined]
+    except AttributeError:  # pragma: no cover - older Windows versions
+        pass
+
+    foreground = user32.GetForegroundWindow()
+    if not foreground:
+        raise RuntimeError("Ön planda kapatılacak pencere bulunamadı.")
+
+    console = kernel32.GetConsoleWindow()
+    if console and foreground == console:
+        raise RuntimeError("Asistanın çalıştığı pencereyi kapatamazsınız.")
+
+    WM_CLOSE = 0x0010
+    result = user32.PostMessageW(foreground, WM_CLOSE, 0, 0)
+    if result == 0:
+        raise RuntimeError("Pencere kapatma isteği gönderilemedi.")
+
 
 
 __all__ = [
@@ -231,10 +310,10 @@ __all__ = [
     "scroll_mouse",
     "type_text",
     "press_keys",
+    "close_foreground_window",
     "get_system_volume",
     "set_system_volume",
     "adjust_system_volume",
     "schedule_restart",
     "run_powershell",
 ]
-

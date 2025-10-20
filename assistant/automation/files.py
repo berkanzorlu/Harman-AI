@@ -9,6 +9,9 @@ import unicodedata
 from pathlib import Path
 from typing import Iterable, List, Optional
 
+from . import excel as excel_tools
+from .excel import ExcelUnavailable
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -356,6 +359,14 @@ def create_file(path: str, content: str = "", overwrite: bool = True) -> Path:
     file_path.parent.mkdir(parents=True, exist_ok=True)
     if file_path.exists() and not overwrite:
         raise FileExistsError(str(file_path))
+
+    suffix = file_path.suffix.lower()
+    if suffix in {".xlsx", ".xlsm", ".xltx", ".xltm"}:
+        try:
+            return excel_tools.create_workbook_from_description(str(file_path), content)
+        except ExcelUnavailable as exc:
+            raise RuntimeError(str(exc)) from exc
+
     file_path.write_text(content, encoding="utf-8")
     return file_path
 
