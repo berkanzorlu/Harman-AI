@@ -108,12 +108,20 @@ class SpeechSynthesizer:
         signal.clear()
         try:
             audio_path = self._synthesize(clean_text)
-            if audio_path is None:
-                LOGGER.warning("TTS çıktısı alınamadı, metin okunamadı: %s", clean_text)
-                return
-            self._play_audio_file(audio_path, stop_signal=signal)
+        except SpeechEngineUnavailable as exc:
+            LOGGER.error("TTS istemcisi kullanılamıyor: %s", exc)
+            LOGGER.debug("Seslendirilmek istenen metin: %s", clean_text)
+            return
+        if audio_path is None:
+            LOGGER.warning("TTS çıktısı alınamadı, metin okunamadı: %s", clean_text)
+            return
+        played = False
+        try:
+            played = self._play_audio_file(audio_path, stop_signal=signal)
         finally:
             signal.clear()
+        if not played:
+            LOGGER.warning("Ses dosyası oynatılamadı: %s", audio_path)
 
     def stop(self) -> None:
         """Request the currently playing speech to stop immediately."""
