@@ -5,6 +5,7 @@ from .core.assistant import JarvisAssistant, AssistantResponse, UnknownCommandEr
 from .core.main import AssistantCore
 from .core.context import AssistantContext
 from .learning import ConversationMemory, KnowledgeStore, LearningManager, SelfUpdateWorkspace
+from .ui import HarmanDesktopApp, launch_desktop_ui
 
 
 def run_voice_assistant() -> int:
@@ -21,6 +22,8 @@ def run_voice_assistant() -> int:
 
 
 __all__ = [
+    "HarmanDesktopApp",
+    "launch_desktop_ui",
     "JarvisAssistant",
     "AssistantCore",
     "AssistantResponse",

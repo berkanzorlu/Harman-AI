@@ -24,6 +24,7 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - ⚡ **Gemini Tabanlı Öğrenme** – Bilinmeyen görevlerde Gemini planlayıcısı yeni komut dizileri veya PowerShell talimatları üretip kalıcı hafızaya ekler.
 - 🔊 **Sesli Etkileşim Arayüzleri** – Gradio tabanlı yerel TTS istemcisi ( `/tts_generate` ), barge-in destekli `audio.tts_player` + `audio.mic_vad_monitor` bileşenleri ve duygusal ton seçimi (`assistant.speech`, `assistant.controller`).
 - 🪟 **Durum Pop-up'ı** – Sesli oturumlar boyunca ekranın sağ üstünde "Harman sizi dinliyor", "Düşünüyor…", "İşlem uygulanıyor…" gibi gerçek zamanlı durum kartları gösterir (`assistant/ui/status_popup.py`, `assistant/voice.py`).
+- 🖥️ **Masaüstü Kontrol Paneli** – CustomTkinter tabanlı yeni arayüz; koyu temalı neon vurgular, durum widget'ları ve tüm özelliklerin tek panelden yönetimi (`assistant/ui/desktop_app.py`).
 - 🧰 **Ses Modunda Oto-Gelişim Motoru** – Sesli oturumlar sırasında kaynak kodu tarayıp başarısız komutlardan ders çıkarır, gerekirse yeni yardımcı modüller üretir ve sürüm numarasını günceller (`assistant/self_improvement_engine.py`).
 - 🗣️ **Duygu Odaklı Diyalog** – Gemini planlayıcısının ürettiği doğal konuşmalar ve duygusal tepkilerle sohbet hissi (`assistant.voice`).
 - 👁️‍🗨️ **Ekran Analizi & Çeviri** – Anlık ekran görüntüsünü OCR ile okuyup Türkçe'ye çevirebilir, son analizleri tekrar hatırlatır (`assistant.automation.vision`).
@@ -148,6 +149,18 @@ Dosya veya klasör oluştururken `Masaüstü`, `Belgeler`, `desktop`, `%USERPROF
 Spotify komutlarının etkin olması için masaüstü uygulamasının açık olması, kısayolların devre dışı bırakılmamış olması ve `pyautogui` ile `pywinauto` kütüphanelerinin yüklü bulunması gerekir.
 
 Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden gelir. Yeni bir yetenek eklemek için `Command` nesnesi oluşturup `JarvisAssistant.register` ile kaydedebilirsiniz.
+
+### Grafik arayüz (CustomTkinter)
+
+Koyu temalı, mavi-mor neon vurgulu masaüstü paneli Harman AI'nin tüm modüllerini sekmeli bir yapı üzerinden yönetmenizi sağlar. Her sekme farklı bir yeteneği kontrol eder (Dashboard, Features, Premium, System, Design Studio, Learning, Settings, Web Tools).
+
+```bash
+python -m assistant.ui.desktop_app
+```
+
+Çalışma sırasında yapılan değişiklikler otomatik olarak `C:/harman/config.json` dosyasına yazılır. Windows dışında çalıştırıldığında aynı yapı depo kökündeki `harman_data/config.json` altına kaydedilir. Panel kapandıktan sonra da bu ayarlar sesli/CLI modlarında paylaşılır.
+
+Arayüz; sistem kaynak göstergeleri, premium lisans yönetimi, PowerShell konsolu, logo tasarım önizlemesi, öğrenme raporları, tema/seçenek ayarları ve son web aramalarını tek ekranda toplar.
 
 ### Sesli asistan modu
 

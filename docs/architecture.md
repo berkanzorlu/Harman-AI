@@ -38,6 +38,10 @@ assistant/
 │       └── screen_brightness.py # `screen_brightness_control` ile gerçek parlaklık denetimi
 ├── speech/
 │   └── speech.py         # Gradio `gradio_client` + PyAudio tabanlı ses sentezi, URL filtreleme ve speech_recognition sarmalayıcıları
+├── ui/
+│   ├── desktop_app.py    # CustomTkinter sekmeli masaüstü arayüz
+│   ├── tabs/             # Dashboard, Features, Premium, System, Design, Learning, Settings, Web Tools sekmeleri
+│   └── status_popup.py   # Sesli oturumlar için durum kartı
 ├── plugins/
 │   ├── pdf.py            # PyPDF2 ile PDF okuma
 │   └── ocr.py            # pytesseract tabanlı OCR
@@ -87,6 +91,20 @@ assistant/
 - Örnek olarak `assistant/modules/screen_brightness.py`, oluşturulan kodu
   modüler bir yapıda sunar ve gerçek parlaklık ayarı `ai_extensions` alt
   paketinde tutulur.
+
+## Masaüstü Arayüzü
+
+`assistant/ui/desktop_app.py`, CustomTkinter kullanarak sekmeli bir kontrol paneli sunar. UIConfigManager (`assistant/ui/config_manager.py`), ayarları Windows'ta `C:/harman/config.json` dosyasında, diğer ortamlarda `harman_data/config.json` altında saklar.
+
+Sekmeler:
+- **Dashboard** – Sistem kaynak grafikleri, son komutlar, mikrofon/hoparlör durumu ve dinleme/öğrenme anahtarları.
+- **Features** – Dosya yönetimi, uygulama kontrolü, web otomasyonu gibi modülleri tek tıklamayla etkin/pasif yapar.
+- **Premium** – Auto-self improvement, adaptif kişilik, lisans anahtarı girişi ve neural log görüntüleme.
+- **System Controls** – Ses/parlaklık sürgüleri, yeniden başlatma zamanlayıcısı, disk temizleme ve PowerShell konsolu.
+- **Design Studio** – Gemini destekli logo üretimi, önizleme ve `C:/harman/designs` klasörüne kaydetme.
+- **Learning & Memory** – Konuşma geçmişi, öğrenilen komut sayısı, `self_update_log.txt` ve `self_diagnostics_report.txt` içeriği.
+- **Settings** – Tema, renk paleti, ses hızı/perdesi, Gemini API anahtarı ve TTS uç noktası.
+- **Web Tools** – Google/YouTube araması, resmi site ve tarayıcı kısayolları ile son 10 arama geçmişi.
 
 ## Sesli Asistan Entegrasyonu
 
