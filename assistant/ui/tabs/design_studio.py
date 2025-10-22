@@ -114,7 +114,8 @@ class DesignStudioTab(BaseTab):
             try:
                 output_path = generate_logo(description)
             except DesignServiceUnavailable as exc:
-                self.after(0, lambda: self._show_error(str(exc)))
+                message = str(exc)
+                self.after(0, lambda msg=message: self._show_error(msg))
             else:
                 self.after(0, lambda: self._handle_generation_success(output_path))
             finally:
