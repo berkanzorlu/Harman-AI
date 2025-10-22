@@ -25,6 +25,7 @@ from assistant.speech.speech import (
     set_voice_mode_active,
 )
 from assistant.self_improvement_engine import SelfImprovementEngine
+from assistant.ui.status_popup import StatusPopup, StatusPopupUnavailable
 
 DEFAULT_WAKE_WORD = "harman"
 CONVERSATION_TIMEOUT = 20.0
@@ -376,6 +377,23 @@ def run_voice_assistant() -> int:
         )
         controller = VoiceAssistantController(synthesizer, recognizer)
 
+        popup: StatusPopup | None = None
+
+        def _set_status(message: Optional[str], *, tone: str = "default") -> None:
+            if popup is None:
+                return
+            if message:
+                popup.show(message, tone=tone)
+            else:
+                popup.hide()
+
+        try:
+            popup = StatusPopup()
+            _set_status("Harman hazırlanıyor…", tone="boot")
+        except StatusPopupUnavailable as exc:
+            print(f"[UYARI] Durum penceresi devre dışı: {exc}")
+            popup = None
+
         engine = SelfImprovementEngine()
         engine.run_background()
 
@@ -410,30 +428,46 @@ def run_voice_assistant() -> int:
             if engine is not None:
                 engine.record_feedback(stripped)
 
-        def _speak_and_capture(message: str, *, timeout: int = 20) -> None:
+        def _speak_and_capture(
+            message: str,
+            *,
+            timeout: int = 20,
+            critical: bool = False,
+        ) -> Optional[str]:
+            _set_status("Yanıt veriyor…", tone="speaking")
             try:
                 captured = controller.speak_with_barge_in(message, listen_timeout=timeout)
             except SpeechEngineUnavailable as exc:
+                _set_status("Harman sizi dinliyor", tone="listening")
+                if critical:
+                    raise
                 print(f"Ses sentezi devreye alınamadı: {exc}")
                 print(f"Harman: {message}")
-                return
+                return None
             print(f"Harman: {message}")
             _enqueue_input(captured)
+            if captured:
+                _set_status("Cevabınızı bekliyorum…", tone="waiting")
+            else:
+                _set_status("Harman sizi dinliyor", tone="listening")
+            return captured
 
         try:
-            captured = controller.speak_with_barge_in(greeting, listen_timeout=8)
+            captured = _speak_and_capture(greeting, timeout=8, critical=True)
         except SpeechEngineUnavailable as exc:
             if engine is not None:
                 engine.record_failure("recognition_issue", "TTS başlangıç hatası", {"error": str(exc)})
             print(f"Ses sentezi devreye alınamadı: {exc}")
+            print(f"Harman: {greeting}")
             return 1
 
         print(greeting)
-        _enqueue_input(captured)
         print(f"Dinleme başlatıldı. Çıkmak için Ctrl+C veya '{exit_hint} çıkış' deyin.")
 
         while True:
             try:
+                if not pending_inputs:
+                    _set_status("Harman sizi dinliyor", tone="listening")
                 if pending_inputs:
                     heard = pending_inputs.popleft()
                     from_queue = True
@@ -506,17 +540,21 @@ def run_voice_assistant() -> int:
             response_success = True
             executed_command: Optional[str] = None
 
+            _set_status("Düşünüyor…", tone="thinking")
+
             memory_reply = _handle_memory_request(command_text, conversation_memory)
             if memory_reply is not None:
                 plan = PlannerResult(say=memory_reply)
             else:
                 if planner is not None:
                     try:
+                        _set_status("Araştırıyor…", tone="research")
                         plan = planner.plan(command_text)
                     except PlannerUnavailable as exc:
                         print(f"Gemini planlayıcısı pasif hale getirildi: {exc}")
                         planner = None
                 if plan is None and planner is None:
+                    _set_status("İşlem uygulanıyor…", tone="working")
                     try:
                         response = assistant.handle_text(command_text)
                     except UnknownCommandError:
@@ -528,6 +566,7 @@ def run_voice_assistant() -> int:
                         executed_command = response.command
                 elif plan is not None and plan.command:
                     executed_command = plan.command
+                    _set_status("İşlem uygulanıyor…", tone="working")
                     try:
                         response = assistant.handle_text(plan.command)
                     except UnknownCommandError:
@@ -538,10 +577,12 @@ def run_voice_assistant() -> int:
                         response_success = response.success
 
             if memory_reply is None and not response_success:
+                _set_status("Cevabınızı bekliyorum…", tone="waiting")
                 retry, retry_answer = _ask_retry(recognizer, synthesizer, controller)
                 last_interaction = time.time()
                 conversation_active = True
                 if retry:
+                    _set_status("Araştırıyor…", tone="research")
                     learning_result = _attempt_learning(command_text, assistant, planner)
                     if learning_result is not None:
                         learned_success, learned_say, learned_feedback = learning_result
@@ -599,6 +640,12 @@ def run_voice_assistant() -> int:
         set_voice_mode_active(False)
         if engine is not None:
             engine.shutdown()
+        if popup is not None:
+            try:
+                popup.hide()
+            except Exception:
+                pass
+            popup.stop()
 
 
 def main() -> int:

@@ -23,6 +23,7 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🗣️ **Konuşma Hafızası** – Önceki diyalogları ve sonuçlarını hatırlayıp “ne konuşmuştuk” gibi sorulara özet verir, kişisel hitap tercihlerinizi saklar (`assistant.learning.conversation`).
 - ⚡ **Gemini Tabanlı Öğrenme** – Bilinmeyen görevlerde Gemini planlayıcısı yeni komut dizileri veya PowerShell talimatları üretip kalıcı hafızaya ekler.
 - 🔊 **Sesli Etkileşim Arayüzleri** – Gradio tabanlı yerel TTS istemcisi ( `/tts_generate` ), barge-in destekli `audio.tts_player` + `audio.mic_vad_monitor` bileşenleri ve duygusal ton seçimi (`assistant.speech`, `assistant.controller`).
+- 🪟 **Durum Pop-up'ı** – Sesli oturumlar boyunca ekranın sağ üstünde "Harman sizi dinliyor", "Düşünüyor…", "İşlem uygulanıyor…" gibi gerçek zamanlı durum kartları gösterir (`assistant/ui/status_popup.py`, `assistant/voice.py`).
 - 🧰 **Ses Modunda Oto-Gelişim Motoru** – Sesli oturumlar sırasında kaynak kodu tarayıp başarısız komutlardan ders çıkarır, gerekirse yeni yardımcı modüller üretir ve sürüm numarasını günceller (`assistant/self_improvement_engine.py`).
 - 🗣️ **Duygu Odaklı Diyalog** – Gemini planlayıcısının ürettiği doğal konuşmalar ve duygusal tepkilerle sohbet hissi (`assistant.voice`).
 - 👁️‍🗨️ **Ekran Analizi & Çeviri** – Anlık ekran görüntüsünü OCR ile okuyup Türkçe'ye çevirebilir, son analizleri tekrar hatırlatır (`assistant.automation.vision`).
@@ -185,6 +186,8 @@ Kendi kendine gelişim için `self_guncelle` komutunu kullanarak küçük Python
 Bir görev gerçekten başarısız olursa Harman size "tekrar denememi ister misin?" diye sorar; onayınızla birlikte yeni yollar araştırır, başarılı olursa sonucu kaydeder ve bir dahaki sefere aynı görevi beklemeden gerçekleştirir.
 
 > **Sesli çıktı notu:** Harman'ın TTS altyapısı Gradio `gradio_client` kütüphanesini kullanarak `/tts_generate` uç noktasına istek gönderir. Sunucu MP3 döndürüyorsa pydub ile PCM'e dönüştürülür; yalnızca WAV dönerse doğrudan PyAudio üzerinden çalınır. Yerel sunucudan yanıt gelmezse konuşma metni kaydedilir fakat ses üretilmez. Sağlıklı barge-in davranışı için `PyAudio`, `sounddevice` ve `webrtcvad` kütüphanelerinin kurulu, mikrofon/hoparlör aygıtlarınızın da Windows tarafından görülebilir olması gerekir.
+
+> **Durum kartı:** Sesli mod etkinleştiğinde `assistant/ui/status_popup.py` ekranın sağ üstünde küçük bir pencere açarak Harman'ın o anki durumunu ("Harman sizi dinliyor", "Düşünüyor…", "Araştırıyor…", "İşlem uygulanıyor…", "Cevabınızı bekliyorum…" vb.) gösterir. Tkinter çalışma zamanı devre dışıysa pop-up otomatik olarak kapatılır ve sesli deneyim devam eder.
 
 ## Mimari Özeti
 
