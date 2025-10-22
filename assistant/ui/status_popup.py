@@ -20,20 +20,22 @@ class _Style:
     foreground: str
     accent: str
     border: str
+    circle: str
 
 
 class StatusPopup:
     """Small Tkinter overlay that displays assistant status."""
 
     _STYLES: Dict[str, _Style] = {
-        "default": _Style("#111827", "#F9FAFB", "#60A5FA", "#1F2937"),
-        "boot": _Style("#111827", "#E5E7EB", "#34D399", "#1F2937"),
-        "listening": _Style("#0F172A", "#F8FAFC", "#38BDF8", "#1E293B"),
-        "thinking": _Style("#1F2937", "#E5E7EB", "#C084FC", "#111827"),
-        "research": _Style("#1E1B4B", "#E0E7FF", "#6366F1", "#0F172A"),
-        "working": _Style("#1A2E05", "#F0FDF4", "#4ADE80", "#14532D"),
-        "waiting": _Style("#312E81", "#E0E7FF", "#C7D2FE", "#1E1B4B"),
-        "speaking": _Style("#1E293B", "#E2E8F0", "#FBBF24", "#0F172A"),
+        "default": _Style("#111a2f", "#e8edff", "#7c4dff", "#0b1020", "#7c4dff"),
+        "boot": _Style("#111a2f", "#e8edff", "#4CAF50", "#0b1020", "#4CAF50"),
+        "listening": _Style("#0f172a", "#f8fbff", "#4CAF50", "#0b1020", "#4CAF50"),
+        "thinking": _Style("#1a162f", "#fff2d0", "#FFC107", "#0e1030", "#FFC107"),
+        "research": _Style("#171a3f", "#e0e7ff", "#2196F3", "#0c1230", "#2196F3"),
+        "working": _Style("#201335", "#f0e8ff", "#9C27B0", "#10091f", "#9C27B0"),
+        "waiting": _Style("#1d2342", "#d7dcff", "#9FA8DA", "#0b1020", "#2196F3"),
+        "speaking": _Style("#201335", "#f0e8ff", "#9C27B0", "#10091f", "#9C27B0"),
+        "error": _Style("#2b0f1a", "#ffd7dd", "#F44336", "#14050b", "#F44336"),
     }
 
     def __init__(
@@ -96,37 +98,47 @@ class StatusPopup:
             root.attributes("-topmost", True)
         except tk.TclError:
             pass
+        try:
+            root.attributes("-alpha", 0.9)
+        except tk.TclError:
+            pass
         root.configure(bg=self._STYLES["default"].border)
         root.title(self._title)
         root.resizable(False, False)
         root.protocol("WM_DELETE_WINDOW", lambda: None)
 
-        frame = tk.Frame(root, bg=self._STYLES["default"].background, padx=14, pady=10)
+        frame = tk.Frame(root, bg=self._STYLES["default"].background, padx=18, pady=14, bd=0, highlightthickness=0)
         frame.pack(fill="both", expand=True)
+
+        circle_canvas = tk.Canvas(frame, width=22, height=22, highlightthickness=0, bg=self._STYLES["default"].background)
+        circle_canvas.pack(anchor="w", pady=(0, 6))
+        circle_canvas.create_oval(3, 3, 19, 19, fill=self._STYLES["default"].circle, outline="")
 
         title_label = tk.Label(
             frame,
             text=self._title,
-            font=("Segoe UI", 11, "bold"),
+            font=("Segoe UI", 14, "bold"),
             fg=self._STYLES["default"].accent,
             bg=self._STYLES["default"].background,
         )
         title_label.pack(anchor="w")
 
-        self._status_label = tk.Label(
+        subtitle = tk.Label(
             frame,
-            text="",
-            justify="left",
+            text="Harman sizi dinliyor...",
             font=("Segoe UI", 11),
             fg=self._STYLES["default"].foreground,
             bg=self._STYLES["default"].background,
-            wraplength=self._width - 40,
+            wraplength=self._width - 48,
+            justify="left",
         )
-        self._status_label.pack(anchor="w", pady=(6, 0))
+        subtitle.pack(anchor="w", pady=(4, 0))
 
         self._frame = frame
         self._root = root
         self._title_label = title_label
+        self._subtitle = subtitle
+        self._circle = circle_canvas
         self._visible = False
 
         self._ready.set()
@@ -146,7 +158,7 @@ class StatusPopup:
                     continue
                 if action == "show" and payload:
                     self._apply_style(tone or "default")
-                    self._status_label.configure(text=payload)
+                    self._subtitle.configure(text=payload)
                     if not self._visible:
                         self._show_window()
                     else:
@@ -161,8 +173,11 @@ class StatusPopup:
     def _apply_style(self, tone: str) -> None:
         style = self._STYLES.get(tone, self._STYLES["default"])
         self._frame.configure(bg=style.background)
-        self._status_label.configure(bg=style.background, fg=style.foreground)
+        self._subtitle.configure(bg=style.background, fg=style.foreground)
         self._title_label.configure(bg=style.background, fg=style.accent)
+        self._circle.configure(bg=style.background)
+        self._circle.delete("all")
+        self._circle.create_oval(3, 3, 19, 19, fill=style.circle, outline="")
         self._root.configure(bg=style.border)
 
     def _show_window(self) -> None:

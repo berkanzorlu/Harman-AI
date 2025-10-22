@@ -1,8 +1,11 @@
 """Standalone CustomTkinter desktop interface for Harman AI."""
 from __future__ import annotations
 
+import subprocess
+import sys
 import tkinter.messagebox as messagebox
-from typing import Dict, List
+from pathlib import Path
+from typing import Dict, List, Optional
 
 import customtkinter as ctk
 
@@ -42,6 +45,7 @@ class HarmanDesktopApp(ctk.CTk):
         self.conversation_memory = ConversationMemory(self.knowledge_store)
 
         self._tabs: Dict[str, object] = {}
+        self._voice_process: Optional[subprocess.Popen[str]] = None
 
         self._build_header()
         self._build_tabs()
@@ -71,6 +75,14 @@ class HarmanDesktopApp(ctk.CTk):
 
         ctk.CTkButton(
             button_row,
+            text="🎙️ Sesli Asistanı Başlat",
+            fg_color=NEON_PRIMARY,
+            hover_color="#7c4dff",
+            command=self._start_voice_assistant,
+        ).pack(side="left", padx=6, pady=16)
+
+        ctk.CTkButton(
+            button_row,
             text="🔄 Yeniden Başlat",
             fg_color="#2c3050",
             hover_color="#5f3bd9",
@@ -80,7 +92,7 @@ class HarmanDesktopApp(ctk.CTk):
         ctk.CTkButton(
             button_row,
             text="💾 Ayarları Kaydet",
-            fg_color=NEON_PRIMARY,
+            fg_color="#2c3050",
             hover_color="#5f3bd9",
             command=self.save_settings,
         ).pack(side="left", padx=6, pady=16)
@@ -169,6 +181,25 @@ class HarmanDesktopApp(ctk.CTk):
             settings_tab.apply_changes()
         self.config_manager.save()
         messagebox.showinfo("Kaydedildi", "Ayarlar başarıyla kaydedildi.")
+
+    def _start_voice_assistant(self) -> None:
+        """Launch the Harman voice assistant in a detached subprocess."""
+
+        if self._voice_process and self._voice_process.poll() is None:
+            messagebox.showinfo("Sesli Asistan", "Harman sesli modu zaten çalışıyor.")
+            return
+
+        python = Path(sys.executable).resolve()
+        try:
+            self._voice_process = subprocess.Popen(
+                [str(python), "-m", "assistant.voice"],
+                creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0),
+            )
+        except Exception as exc:  # pragma: no cover - runtime guard
+            messagebox.showerror("Hata", f"Sesli asistan başlatılamadı: {exc}")
+            self._voice_process = None
+        else:
+            messagebox.showinfo("Sesli Asistan", "Harman sesli modu başlatıldı.")
 
     def _request_restart(self) -> None:
         if not messagebox.askyesno("Yeniden Başlat", "Sistemi yeniden başlatmak istediğinize emin misiniz?"):

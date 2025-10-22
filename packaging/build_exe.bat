@@ -28,8 +28,9 @@ echo    [3] Her ikisi
 choice /C 123 /N /M "Seciminiz: "
 
 set "PYI_ARGS=--noconfirm --clean --collect-all assistant --collect-all audio"
-set "VOICE_CMD=pyinstaller %PYI_ARGS% --onefile packaging\entry_voice.py --name HarmanVoice"
-set "UI_CMD=pyinstaller %PYI_ARGS% --onefile packaging\entry_ui.py --name HarmanDesktop"
+set "SCRIPT_DIR=%~dp0"
+set "VOICE_CMD=pyinstaller %PYI_ARGS% --onefile "%SCRIPT_DIR%entry_voice.py" --name HarmanVoice"
+set "UI_CMD=pyinstaller %PYI_ARGS% --onefile "%SCRIPT_DIR%entry_ui.py" --name HarmanDesktop"
 
 if errorlevel 3 goto BUILD_BOTH
 if errorlevel 2 goto BUILD_UI
