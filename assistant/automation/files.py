@@ -41,7 +41,7 @@ def search_files(term: str, base_path: Optional[str] = None, limit: int = 100) -
 def safe_delete(path: str) -> None:
     """Move a file to the recycle bin when supported, otherwise rename it."""
 
-    file_path = Path(path)
+    file_path = resolve_path(path)
     if not file_path.exists():
         raise FileNotFoundError(path)
 
@@ -56,7 +56,7 @@ def safe_delete(path: str) -> None:
 
 
 def permanent_delete(path: str) -> None:
-    file_path = Path(path)
+    file_path = resolve_path(path)
     if not file_path.exists():
         raise FileNotFoundError(path)
     file_path.unlink()

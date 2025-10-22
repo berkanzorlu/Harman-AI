@@ -271,8 +271,16 @@ class JarvisAssistant:
             path = ctx.get("0")
             if not path:
                 return "Silmek istediğiniz dosyanın yolunu belirtmelisiniz."
-            files.safe_delete(path)
-            return f"{path} dosyası geri dönüşüm kutusuna taşındı."
+            try:
+                resolved = files.resolve_path(path)
+            except Exception:
+                resolved = None
+            try:
+                files.safe_delete(path)
+            except FileNotFoundError:
+                return "Belirttiğiniz dosya veya klasör bulunamadı."
+            target = str(resolved) if resolved is not None else path
+            return f"{target} dosyası geri dönüşüm kutusuna taşındı."
 
         def permanent_delete_handler(ctx: CommandContext) -> str:
             path = ctx.get("0")
