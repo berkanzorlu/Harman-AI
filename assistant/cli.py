@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 
 from assistant.core.assistant import JarvisAssistant, UnknownCommandError
+from assistant.licensing import ensure_license
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -18,6 +19,7 @@ def run_cli(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    ensure_license()
     assistant = JarvisAssistant()
 
     if args.interactive:

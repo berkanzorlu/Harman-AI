@@ -1,0 +1,236 @@
+"""Local license management helpers for Harman AI.
+
+This module prompts the user for a license key or enables a time-limited
+trial. The resulting state is persisted under the Harman storage directory so
+that the assistant only asks once. When a license key is provided the helper
+attempts to verify it against the configured Harman Cloud service. The trial
+mode expires automatically after 30 days.
+"""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from assistant.learning.knowledge import get_storage_root
+
+TRIAL_LENGTH_DAYS = 30
+LICENSE_FILENAME = "license.json"
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _parse_datetime(value: str | None) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+@dataclass
+class LicenseState:
+    """Structured representation of the persisted license file."""
+
+    status: str
+    license_key: str = ""
+    verified_at: Optional[str] = None
+    expires_at: Optional[str] = None
+    jwt: Optional[str] = None
+    trial_started_at: Optional[str] = None
+    user_profile: Dict[str, Any] | None = None
+
+    @property
+    def is_trial(self) -> bool:
+        return self.status == "trial"
+
+    @property
+    def is_active(self) -> bool:
+        if self.status not in {"active", "trial"}:
+            return False
+        expiry = _parse_datetime(self.expires_at)
+        if expiry is None:
+            return True
+        return expiry >= _now()
+
+    def to_dict(self) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {
+            "status": self.status,
+            "license_key": self.license_key,
+        }
+        if self.verified_at:
+            payload["verified_at"] = self.verified_at
+        if self.expires_at:
+            payload["expires_at"] = self.expires_at
+        if self.jwt:
+            payload["jwt"] = self.jwt
+        if self.trial_started_at:
+            payload["trial_started_at"] = self.trial_started_at
+        if self.user_profile is not None:
+            payload["user_profile"] = self.user_profile
+        return payload
+
+    @classmethod
+    def from_dict(cls, payload: Dict[str, Any]) -> "LicenseState":
+        return cls(
+            status=str(payload.get("status", "inactive")),
+            license_key=str(payload.get("license_key", "")),
+            verified_at=payload.get("verified_at"),
+            expires_at=payload.get("expires_at"),
+            jwt=payload.get("jwt"),
+            trial_started_at=payload.get("trial_started_at"),
+            user_profile=payload.get("user_profile"),
+        )
+
+
+class LicenseManager:
+    """Handles license verification and trial activation for Harman AI."""
+
+    def __init__(self, storage_dir: Optional[Path] = None, settings: Optional[Dict[str, Any]] = None) -> None:
+        self.storage_dir = Path(storage_dir) if storage_dir else get_storage_root()
+        self.storage_dir.mkdir(parents=True, exist_ok=True)
+        self.state_path = self.storage_dir / LICENSE_FILENAME
+        self.settings = settings or {}
+        self.state = self._load_state()
+
+    # ------------------------------------------------------------------
+    def _load_state(self) -> LicenseState:
+        if not self.state_path.exists():
+            return LicenseState(status="inactive")
+        try:
+            data = json.loads(self.state_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return LicenseState.from_dict(data)
+        except Exception:
+            pass
+        return LicenseState(status="inactive")
+
+    def _save_state(self) -> None:
+        payload = self.state.to_dict()
+        self.state_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # ------------------------------------------------------------------
+    def ensure(self) -> LicenseState:
+        """Ensure a valid license exists, prompting the user if necessary."""
+
+        env_license = os.getenv("HARMAN_LICENSE_KEY")
+        if env_license and (self.state.status == "inactive" or self.state.license_key != env_license):
+            verified = self._verify_license(env_license)
+            if verified:
+                return self.state
+
+        if self.state.is_active:
+            return self.state
+
+        if self.state.status != "inactive":
+            self.state = LicenseState(status="inactive")
+
+        print("Harman AI lisans doğrulaması gerekiyor.")
+        print("Bir lisans anahtarınız varsa şimdi girebilirsiniz.")
+        print("Boş bırakıp Enter'a basarsanız 30 günlük deneme sürümü başlatılır.")
+
+        while True:
+            try:
+                value = input("Lisans anahtarı: ").strip()
+            except (EOFError, KeyboardInterrupt):
+                value = ""
+            if value:
+                if self._verify_license(value):
+                    return self.state
+                retry = input("Anahtar doğrulanamadı. Tekrar denemek ister misiniz? (E/h): ").strip().lower()
+                if retry in {"e", "evet", "yes", "y"}:
+                    continue
+            else:
+                confirm = input("30 günlük deneme sürümünü başlatmak istiyor musunuz? (E/h): ").strip().lower()
+                if confirm in {"e", "evet", "yes", "y", ""}:
+                    self._start_trial()
+                    return self.state
+            print("Lütfen geçerli bir lisans anahtarı girin veya deneme sürümünü başlatın.")
+
+    # ------------------------------------------------------------------
+    def _start_trial(self) -> None:
+        start = _now()
+        expires = start + timedelta(days=TRIAL_LENGTH_DAYS)
+        self.state = LicenseState(
+            status="trial",
+            license_key="",
+            verified_at=start.isoformat(),
+            trial_started_at=start.isoformat(),
+            expires_at=expires.isoformat(),
+        )
+        self._save_state()
+        print(f"Deneme sürümü {TRIAL_LENGTH_DAYS} gün boyunca aktif edildi. Bitiş tarihi: {expires.date()}")
+
+    def _verify_license(self, license_key: str) -> bool:
+        server_url = self._resolve_server_url()
+        if not server_url:
+            print("[UYARI] Lisans sunucusu yapılandırılmamış. Lütfen ayarlardan 'license.server_url' tanımlayın.")
+            return False
+
+        try:
+            from client.assistant.licensing import LicenseClient
+        except ImportError as exc:  # pragma: no cover - safety guard
+            print(f"[HATA] Lisans istemcisi yüklenemedi: {exc}")
+            return False
+
+        try:
+            client = LicenseClient(base_url=server_url, license_key=license_key)
+            data = client.verify()
+        except Exception as exc:
+            print(f"[HATA] Lisans doğrulaması başarısız: {exc}")
+            return False
+
+        license_info = data.get("license", {}) if isinstance(data, dict) else {}
+        expires_at = license_info.get("expires_at")
+        verified_at = data.get("verified_at") or _now().isoformat()
+        jwt = data.get("jwt")
+        profile = data.get("user", {})
+
+        self.state = LicenseState(
+            status="active",
+            license_key=license_key,
+            verified_at=verified_at,
+            expires_at=expires_at,
+            jwt=jwt,
+            user_profile=profile if isinstance(profile, dict) else None,
+        )
+        self._save_state()
+        print("Lisans başarıyla doğrulandı.")
+        return True
+
+    def _resolve_server_url(self) -> Optional[str]:
+        env_override = os.getenv("HARMAN_LICENSE_URL")
+        if env_override:
+            return env_override
+        license_cfg = self.settings.get("license") if isinstance(self.settings, dict) else None
+        if isinstance(license_cfg, dict):
+            url = license_cfg.get("server_url")
+            if isinstance(url, str) and url.strip():
+                return url.strip()
+        return None
+
+
+def ensure_license(storage_dir: Optional[Path] = None, settings_path: Optional[Path] = None) -> LicenseState:
+    """Convenience wrapper used by CLI and voice entry points."""
+
+    settings: Dict[str, Any] = {}
+    if settings_path is not None:
+        settings_file = Path(settings_path)
+    else:
+        settings_file = Path(__file__).resolve().parents[1] / "config" / "settings.json"
+    if settings_file.exists():
+        try:
+            settings = json.loads(settings_file.read_text(encoding="utf-8"))
+        except Exception:
+            settings = {}
+    manager = LicenseManager(storage_dir=storage_dir, settings=settings)
+    return manager.ensure()
+
+
+__all__ = ["LicenseManager", "LicenseState", "ensure_license"]

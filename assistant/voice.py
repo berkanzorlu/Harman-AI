@@ -18,6 +18,7 @@ from assistant.controller import VoiceAssistantController
 from assistant.core.assistant import JarvisAssistant, UnknownCommandError
 from assistant.core.context import AssistantContext
 from assistant.learning import ConversationMemory
+from assistant.licensing import ensure_license
 from assistant.speech.speech import (
     SpeechEngineUnavailable,
     SpeechRecognizer,
@@ -353,6 +354,7 @@ def _attempt_learning(
 
 
 def run_voice_assistant() -> int:
+    ensure_license()
     set_voice_mode_active(True)
     engine: SelfImprovementEngine | None = None
     try:

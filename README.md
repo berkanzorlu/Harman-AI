@@ -177,6 +177,20 @@ betiği veya MSI paketine dönüştürebilirsiniz.
 
 Arayüz; sistem kaynak göstergeleri, premium lisans yönetimi, PowerShell konsolu, logo tasarım önizlemesi, öğrenme raporları, tema/seçenek ayarları ve son web aramalarını tek ekranda toplar.
 
+### Lisans doğrulaması ve deneme sürümü
+
+İlk kez CLI veya sesli modu çalıştırdığınızda Harman sizden bir lisans anahtarı ister. Geçerli bir anahtar girildiğinde arka uçtaki FastAPI servisine (`license.server_url`) istek gönderilir, doğrulama başarılı olursa ayrıntılar `C:/harman/license.json` dosyasına kaydedilir ve tekrar sorulmaz.
+
+Anahtarınız yoksa Enter tuşuna basarak **30 günlük deneme sürümü** başlatabilirsiniz. Deneme süresi dolduğunda aynı istem yeniden görüntülenir; bu noktada yeni bir lisans girmeniz veya sunucu yöneticinizle iletişime geçmeniz gerekir. Dilerseniz `HARMAN_LICENSE_KEY` ve `HARMAN_LICENSE_URL` ortam değişkenlerini tanımlayarak istemi otomatik geçebilirsiniz.
+
+Lisans sunucusunu yerelde başlatıyorsanız depo kökündeki `server/scripts/install_database.py` betiği ilk kurulum sırasında gerekli tabloları oluşturur. Varsayılan olarak `server/database/license.db` altında SQLite veritabanı hazırlanır:
+
+```bash
+python -m server.scripts.install_database
+```
+
+PostgreSQL gibi farklı bir veritabanı kullanacaksanız `.env` dosyasında `DATABASE_URL` tanımlayabilir veya `--database-url` parametresiyle bağlantı adresini geçebilirsiniz. Aynı betik `server/sql/license_schema.sql` dosyasındaki komutları uygulayarak tablo şemasını içeri aktarır.
+
 ### Sesli asistan modu
 
 1. Yerel TTS sunucunuzu başlatın ve HTTP üzerinden erişilebilir olduğundan emin olun (örnek: `http://127.0.0.1:7860/` adresinde çalışan Gradio uygulaması `/tts_generate` uç noktası ile metni sese çevirir).

@@ -17,6 +17,9 @@
   "api_keys": {
     "gemini": "YOUR_GEMINI_API_KEY"
   },
+  "license": {
+    "server_url": "http://localhost:8000"
+  },
   "audio": {
     "vad": {
       "sample_rate": 16000,
