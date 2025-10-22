@@ -33,8 +33,14 @@ class DashboardTab(BaseTab):
         status_text = "Aktif" if state.get("active", True) else "Pasif"
         status_color = "#3ddc84" if state.get("active", True) else "#ff4d4f"
 
-        self.status_badge = ctk.CTkFrame(self.status_frame, fg_color=status_color, corner_radius=999)
-        self.status_badge.place(relx=0.02, rely=0.2, relheight=0.6, width=12)
+        self.status_badge = ctk.CTkFrame(
+            self.status_frame,
+            fg_color=status_color,
+            corner_radius=999,
+            width=12,
+            height=12,
+        )
+        self.status_badge.place(relx=0.02, rely=0.2, relheight=0.6)
 
         self.status_label = ctk.CTkLabel(
             self.status_frame,

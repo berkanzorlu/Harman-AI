@@ -67,8 +67,10 @@ echo.
 echo Harman AI hazir! Lutfen calistirmak istediginiz modu secin:
 echo    [1] Komut satiri (CLI)
 echo    [2] Sesli asistan (VOICE)
+echo    [3] Masaustu arayuzu (UI)
 echo.
-choice /C 12 /N /M "Seciminiz: "
+choice /C 123 /N /M "Seciminiz: "
+if errorlevel 3 goto RUN_UI
 if errorlevel 2 goto RUN_VOICE
 if errorlevel 1 goto RUN_CLI
 
@@ -84,6 +86,13 @@ goto END
 echo.
 echo [BILGI] Sesli asistan modu baslatiliyor...
 python -m assistant.voice
+
+goto END
+
+:RUN_UI
+echo.
+echo [BILGI] Masaustu arayuzu baslatiliyor...
+python -m assistant.ui.desktop_app
 
 goto END
 

@@ -86,7 +86,8 @@ pip install -r requirements.txt
 ```
 
 > **Kolay yol:** Aynı adımları otomatikleştirmek için `windows_setup.bat` dosyasını çalıştırabilirsiniz. Betik Python'u kontrol eder,
-> sanal ortamı oluşturur/etkinleştirir, `requirements.txt`'i kurar ve ardından CLI ya da sesli asistan modunu seçmenizi ister.
+> sanal ortamı oluşturur/etkinleştirir, `requirements.txt`'i kurar ve ardından CLI, sesli asistan veya CustomTkinter masaüstü arayüzü
+> modlarından birini seçmenizi ister.
 
 #### macOS / Linux (Bash)
 
@@ -157,6 +158,20 @@ Koyu temalı, mavi-mor neon vurgulu masaüstü paneli Harman AI'nin tüm modüll
 ```bash
 python -m assistant.ui.desktop_app
 ```
+
+### Windows exe olarak paketleme
+
+Tek dosya `.exe` paketleri üretmek için `packaging\build_exe.bat` betiğini kullanın. Betik, sanal ortamı etkinleştirip PyInstaller
+mevcut değilse kurar ve sesli asistan (`HarmanVoice.exe`) ile masaüstü arayüzü (`HarmanDesktop.exe`) için ayrı veya ikisini birden
+paketleme seçenekleri sunar.
+
+```bat
+cd packaging
+build_exe.bat
+```
+
+Başarılı derlemenin ardından çıktılar `dist\` klasörüne yerleştirilir. İsteğe bağlı olarak PyInstaller çıktısını ayrı bir kurulum
+betiği veya MSI paketine dönüştürebilirsiniz.
 
 Çalışma sırasında yapılan değişiklikler otomatik olarak `C:/harman/config.json` dosyasına yazılır. Windows dışında çalıştırıldığında aynı yapı depo kökündeki `harman_data/config.json` altına kaydedilir. Panel kapandıktan sonra da bu ayarlar sesli/CLI modlarında paylaşılır.
 
