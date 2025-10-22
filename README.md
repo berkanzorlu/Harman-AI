@@ -240,3 +240,96 @@ Daha kapsamlı mimari için `docs/architecture.md` dosyasına bakabilirsiniz.
 
 Yeni komutlar veya entegrasyonlar eklerken her modül için kapsamlı dokümantasyon ve gerekli bağımlılıkları README'ye eklemeyi unutmayın.
 
+
+## Bulut Hafıza ve Lisans Sunucusu
+
+Yeni FastAPI tabanlı arka uç, birden fazla cihaz arasında paylaşılan bilgileri merkezi bir veritabanında saklar ve lisans kontrolünü
+başlangıçta zorunlu kılar. Sunucu bileşenleri `server/` klasöründe yer alır ve aşağıdaki alt bölümlere ayrılmıştır:
+
+- `app/main.py` – FastAPI uygulaması, v1 API yönlendiricileri ve CORS yapılandırması
+- `app/models/` – SQLAlchemy modelleri (kullanıcı, lisans, cihaz, hafıza öğesi, olay, organizasyon)
+- `app/schemas/` – Pydantic istek/yanıt modelleri
+- `app/services/` – Lisans doğrulama, hafıza sorgulama/ekleme ve olay günlüğü iş mantığı
+- `app/api/v1/` – Lisans doğrulama, hafıza yönetimi, etkinlik kaydı ve yönetici kimlik doğrulaması için REST uç noktaları
+- `alembic/` – Veritabanı şemasını yönetmek için göç (migration) betikleri
+
+### Sunucuyu Çalıştırma
+
+1. `.env.example` dosyasını kopyalayın ve gerekli değerleri girin:
+   ```bash
+   cd server
+   cp .env.example .env
+   ```
+
+2. Geliştirme için SQLite varsayılanını kullanabilir veya `DATABASE_URL` değerini PostgreSQL bağlantı dizesi ile değiştirebilirsiniz
+   (`postgresql+psycopg2://kullanici:sifre@host:5432/harman`).
+
+3. Alembic ile veritabanını hazırlayın:
+   ```bash
+   alembic upgrade head
+   ```
+
+4. Uygulamayı başlatın:
+   ```bash
+   uvicorn app.main:app --reload
+   ```
+
+Varsayılan olarak servis `http://127.0.0.1:8000` adresinde çalışır ve OpenAPI dokümantasyonu `http://127.0.0.1:8000/docs` altında
+mevcuttur.
+
+### Lisans Akışı
+
+- `POST /v1/license/verify`: İstemciden gelen lisans anahtarını ve donanım kimliğini doğrular; limitler uygunsa cihazı kaydeder ve
+  JWT döndürür.
+- `GET /v1/license/status`: Lisans durumunu ve kayıtlı cihazları listeler.
+- `DELETE /v1/license/device/{hwid}`: Belirtilen cihazı lisans havuzundan siler.
+
+### Hafıza API'si
+
+- `GET /v1/memory/query`: GLOBAL veya USER kapsamındaki kayıtları döndürür; etiket ve anahtar filtreleri destekler.
+- `POST /v1/memory/upsert`: Kullanıcı veya ajan kaynaklı yeni bilgiler ekler/günceller. Yazma kuralları kapsam ve görünürlük
+  denetimleriyle korunur.
+- `DELETE /v1/memory/item/{id}`: Yetkiye bağlı olarak hafıza girdilerini kaldırır.
+
+Tüm yazma işlemleri olay günlüğüne (`events` tablosu) kaydedilir ve oran sınırlayıcı (rate limiter) ile korunur.
+
+### İstemci Entegrasyonu
+
+Masaüstü istemcisi için iki yeni yardımcı sınıf sağlanır:
+
+- `client/assistant/licensing/license_client.py` – Lisans doğrulama, cihaz yönetimi ve JWT elde etme.
+- `client/assistant/memory/remote_memory.py` – Yetkili çağrılarla bulut hafızasına sorgu/ekleme işlemleri.
+
+Örnek bir başlangıç akışı `client/examples/test_flow.py` dosyasında yer alır. Lisans doğrulandıktan sonra alınan JWT `MemoryClient`
+örneğine verilerek GLOBAL ve USER kapsamındaki kayıtlar eşitlenir. Sunucuya erişilemediği durumlarda masaüstü istemcisi yerel
+önbelleğe yazıp bağlantı tekrar sağlandığında kuyruğu boşaltacak şekilde genişletilebilir.
+
+### Senkronizasyon ve Önbellek
+
+Sunucu yanıtları, istemcinin `C:\\harman\\cache\\memory_cache.json` (veya diğer işletim sistemlerinde `harman_data/cache/memory_cache.json`)
+dosyasına saklanacak şekilde tasarlanmıştır. Bu depoda henüz kuyruklama kodu yer almıyor; ancak API yanıtları JSON olarak döndüğü
+için yerel hafızaya eklenmeleri kolaydır. Yazma çatışmalarında en son güncelleme (`updated_at`) kazanan olarak kabul edilir.
+
+### Lisans Anahtarı Oluşturma (Geliştirici Notu)
+
+Sunucu tarafında yönetici hesabı oluşturup yeni lisans anahtarları üretmek için `licenses` tablosuna kayıt ekleyebilirsiniz. Bir
+lisansın `max_devices` değeri, aynı anahtarın kaç farklı HWID ile eşleşebileceğini belirler. `trial` statüsü kısa süreli deneme
+senaryolarına olanak tanır.
+
+## İstemciyi Lisans Sunucusuna Bağlama
+
+Aşağıdaki örnek, masaüstü asistanını başlatmadan önce lisans ve hafıza servisine bağlanmayı gösterir:
+
+```python
+from client.assistant.licensing.license_client import LicenseClient
+from client.assistant.memory.remote_memory import MemoryClient
+
+license_client = LicenseClient(base_url="http://localhost:8000", license_key="YOUR-LICENSE-KEY")
+verification = license_client.verify()
+
+memory_client = MemoryClient(base_url="http://localhost:8000", jwt_provider=lambda: license_client.jwt or "")
+user_prefs = memory_client.query(scope="USER", tags=["prefs"])
+```
+
+Bu veriler, Harman'ın yerel hafızasıyla birleştirilerek uyandırma kelimesi, konuşma tonu veya özel otomasyon şablonlarının cihazlar
+arasında paylaşılmasını sağlar.
