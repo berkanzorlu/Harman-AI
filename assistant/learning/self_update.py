@@ -71,7 +71,7 @@ class SelfUpdateWorkspace:
                 record["last_applied"] = time.time()
                 self.store.remember(SELF_UPDATE_DOMAIN, name, record)
             except Exception as exc:  # pragma: no cover - runtime guard
-                LOGGER.warning("Kendini geliştirme kodu uygulanamadı (%s): %s", name, exc)
+                LOGGER.info("Kendini geliştirme kodu uygulanamadı (%s): %s", name, exc)
                 record["last_error"] = str(exc)
                 self.store.remember(SELF_UPDATE_DOMAIN, name, record)
 

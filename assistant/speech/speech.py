@@ -49,6 +49,11 @@ except ImportError:  # pragma: no cover - optional dependency
     torch = None  # type: ignore
 
 try:  # pragma: no cover - optional dependency
+    import transformers
+except ImportError:  # pragma: no cover - optional dependency
+    transformers = None  # type: ignore
+
+try:  # pragma: no cover - optional dependency
     from TTS.api import TTS as CoquiTTS
 except ImportError:  # pragma: no cover - optional dependency
     CoquiTTS = None  # type: ignore
@@ -62,7 +67,7 @@ LOGGER = logging.getLogger(__name__)
 
 _VOICE_MODE_EVENT = threading.Event()
 _ELEVENLABS_URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/stream"
-_ELEVENLABS_DEFAULT_VOICE = os.getenv("ELEVENLABS_VOICE_ID", "buse")
+_ELEVENLABS_DEFAULT_VOICE = os.getenv("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM")
 
 DEFAULT_VOICE_TONE = "Tanja Adelina"
 
@@ -124,6 +129,40 @@ def _resolve_speaker_name(name: Optional[str]) -> str:
     return DEFAULT_VOICE_TONE
 
 
+def _patch_transformers_beam_search() -> None:
+    """Patch Transformers so Coqui XTTS can import BeamSearchScorer reliably."""
+
+    if transformers is None:  # pragma: no cover - optional dependency
+        raise SpeechEngineUnavailable(
+            "transformers kütüphanesi eksik. `pip install transformers` komutunu çalıştırın."
+        )
+
+    if hasattr(transformers, "BeamSearchScorer"):
+        return
+
+    candidates = (
+        "transformers.generation.beam_search",
+        "transformers.generation",
+    )
+
+    last_error: Optional[Exception] = None
+    for dotted in candidates:
+        try:
+            module = __import__(dotted, fromlist=["BeamSearchScorer"])
+            scorer = getattr(module, "BeamSearchScorer")
+        except Exception as exc:  # pragma: no cover - import guard
+            last_error = exc
+            continue
+        else:
+            setattr(transformers, "BeamSearchScorer", scorer)
+            return
+
+    raise SpeechEngineUnavailable(
+        "transformers BeamSearchScorer bulunamadı. `pip install \"transformers<4.49\"` komutunu "
+        "çalıştırabilir veya mevcut sürümü güncelleyebilirsiniz."
+    ) from last_error
+
+
 def _ensure_xtts_model() -> object:
     if CoquiTTS is None:
         raise SpeechEngineUnavailable(
@@ -139,6 +178,7 @@ def _ensure_xtts_model() -> object:
     global _XTTS_MODEL
     with _XTTS_LOCK:
         if _XTTS_MODEL is None:
+            _patch_transformers_beam_search()
             model = CoquiTTS(model_name="tts_models/multilingual/multi-dataset/xtts_v2")
             device = "cpu"
             if torch is not None and torch.cuda.is_available():  # pragma: no cover - hardware dependent
@@ -194,6 +234,7 @@ class SpeechSynthesizer:
     _client: Optional[Client] = field(default=None, init=False, repr=False)
     _client_endpoint: Optional[str] = field(default=None, init=False, repr=False)
     _xtts_disabled: bool = field(default=False, init=False, repr=False)
+    _elevenlabs_disabled: bool = field(default=False, init=False, repr=False)
     _pending_cleanup: list[Path] = field(default_factory=list, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -225,13 +266,19 @@ class SpeechSynthesizer:
                 self._xtts_disabled = True
 
         audio_path: Optional[Path] = None
-        try:
-            audio_path = self._synthesize_elevenlabs(clean_text)
-        except SpeechEngineUnavailable as exc:
-            LOGGER.info("ElevenLabs yedeği devre dışı: %s", exc)
-        except Exception as exc:  # pragma: no cover - runtime guard
-            LOGGER.warning("ElevenLabs isteği başarısız oldu: %s", exc)
+        if not self._elevenlabs_disabled:
+            try:
+                audio_path = self._synthesize_elevenlabs(clean_text)
+            except SpeechEngineUnavailable as exc:
+                LOGGER.info("ElevenLabs yedeği devre dışı: %s", exc)
+                self._elevenlabs_disabled = True
+            except Exception as exc:  # pragma: no cover - runtime guard
+                LOGGER.warning("ElevenLabs isteği başarısız oldu: %s", exc)
+                if "voice_not_found" in str(exc).lower():
+                    self._elevenlabs_disabled = True
 
+        if audio_path is None and not self._elevenlabs_disabled:
+            self._elevenlabs_disabled = True
         if audio_path is None:
             try:
                 audio_path = self._synthesize(clean_text)
@@ -379,6 +426,10 @@ class SpeechSynthesizer:
             if detail is None:
                 detail = response.text
             LOGGER.warning("ElevenLabs hatası: %s", detail)
+            if isinstance(detail, dict):
+                message = str(detail)
+                if "voice_not_found" in message or "quota" in message:
+                    raise SpeechEngineUnavailable("ElevenLabs isteği reddedildi.")
             return None
 
         with tempfile.NamedTemporaryFile("wb", delete=False, suffix=".mp3") as handle:
