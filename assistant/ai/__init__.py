@@ -1,6 +1,18 @@
 """AI model integrations for Harman assistant."""
 
-from .gemini import GeminiPlanner, LearningPlan, PlannerResult, PlannerUnavailable
+from .maverick import (
+    LearningPlan,
+    OpenRouterPlanner,
+    PlannerResult,
+    PlannerUnavailable,
+    harman_response,
+)
 
-__all__ = ["GeminiPlanner", "PlannerResult", "LearningPlan", "PlannerUnavailable"]
+__all__ = [
+    "OpenRouterPlanner",
+    "PlannerResult",
+    "LearningPlan",
+    "PlannerUnavailable",
+    "harman_response",
+]
 

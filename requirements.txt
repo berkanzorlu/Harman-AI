@@ -12,7 +12,6 @@ PyPDF2>=3.0
 pytesseract>=0.3
 pillow>=10.0
 gradio_client>=0.8.1
-google-generativeai>=0.7
 requests>=2.31
 duckduckgo-search>=5.2
 googletrans==4.0.2

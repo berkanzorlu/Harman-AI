@@ -1,22 +1,19 @@
-"""Utilities for creating new assistant modules using Gemini generated code."""
+"""Utilities for creating new assistant modules using OpenRouter generated code."""
+
 from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 from pathlib import Path
 from typing import Iterable, Optional
 
-try:  # Optional import; the generator works even if the SDK is unavailable.
-    import google.generativeai as genai
-except Exception:  # pragma: no cover - optional dependency guard
-    genai = None  # type: ignore[assignment]
-
+from assistant.ai.openrouter_client import OpenRouterError, query_maverick
+from assistant.ai.prompt import HARMAN_SYSTEM_PROMPT
 from assistant.core.updater import UpdateError, validate_module_source
 
 _LOGGER = logging.getLogger(__name__)
-
-_DEFAULT_MODEL = "gemini-1.5-flash"
 
 
 class ModuleGenerator:
@@ -28,14 +25,15 @@ class ModuleGenerator:
         storage_path: Path,
         blocked_imports: Iterable[str],
         blocked_calls: Iterable[str],
-        gemini_api_key: str = "",
+        openrouter_api_key: str = "",
     ) -> None:
         self.module_dir = Path(module_dir)
         self.storage_path = Path(storage_path)
         self.storage_path.mkdir(parents=True, exist_ok=True)
         self.blocked_imports = set(blocked_imports)
         self.blocked_calls = set(blocked_calls)
-        self.gemini_api_key = gemini_api_key.strip()
+        if openrouter_api_key:
+            os.environ.setdefault("OPENROUTER_API_KEY", openrouter_api_key)
 
     def create_module(self, description: str, suggested_name: Optional[str] = None) -> Path:
         module_name = self._determine_name(description, suggested_name)
@@ -48,8 +46,6 @@ class ModuleGenerator:
         self._record_metadata(module_name, description)
         return module_path
 
-    # ------------------------------------------------------------------
-    # Internal helpers
     # ------------------------------------------------------------------
     def _determine_name(self, description: str, suggested_name: Optional[str]) -> str:
         if suggested_name:
@@ -70,28 +66,36 @@ class ModuleGenerator:
         return slug
 
     def _generate_code(self, description: str, module_name: str) -> str:
-        if not self.gemini_api_key:
-            raise UpdateError("Gemini API key is not configured; cannot generate module")
-        if genai is None:
-            raise UpdateError("google-generativeai package is not installed")
-        genai.configure(api_key=self.gemini_api_key)
         system_prompt = (
-            "You are an assistant that writes secure Python modules for a voice-controlled "
-            "desktop assistant. The module must expose clearly named functions and "
-            "avoid using prohibited imports such as os or subprocess."
+            f"{HARMAN_SYSTEM_PROMPT}\n\n"
+            "Sen Harman AI'nin güvenlik öncelikli Python modül üreticisisin. "
+            "Tehlikeli importları (os, subprocess, eval, exec) kullanma ve sadece fonksiyon tanımlarını döndür."
         )
         user_prompt = (
-            f"Create a Python module named '{module_name}' that fulfils the following request:\n"
-            f"{description}\n"
-            "Return only Python code that defines functions without additional commentary."
+            f"Modül adı: {module_name}.\n"
+            f"İş tanımı: {description}\n"
+            "Güvenli Python kodu üret ve sadece kod bloğu olarak yanıt ver."
         )
-        model = genai.GenerativeModel(_DEFAULT_MODEL)
-        response = model.generate_content([system_prompt, user_prompt])
-        if not response or not response.text:
-            raise UpdateError("Gemini did not return any code")
-        code = self._extract_code(response.text)
+        try:
+            payload = query_maverick(
+                [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ]
+            )
+        except OpenRouterError as exc:  # pragma: no cover - network guard
+            raise UpdateError(str(exc)) from exc
+
+        raw_text = ""
+        choices = payload.get("choices")
+        if isinstance(choices, list) and choices:
+            message = choices[0].get("message") if isinstance(choices[0], dict) else None
+            if isinstance(message, dict):
+                raw_text = str(message.get("content") or "")
+
+        code = self._extract_code(raw_text)
         if not code:
-            raise UpdateError("Unable to parse Python code from Gemini response")
+            raise UpdateError("OpenRouter geçerli bir Python kodu döndürmedi")
         return code
 
     def _extract_code(self, raw: str) -> str:

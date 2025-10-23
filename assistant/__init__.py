@@ -1,6 +1,6 @@
 """Harman AI desktop assistant prototype."""
 
-from .ai import GeminiPlanner, LearningPlan, PlannerResult, PlannerUnavailable
+from .ai import LearningPlan, OpenRouterPlanner, PlannerResult, PlannerUnavailable
 from .core.assistant import JarvisAssistant, AssistantResponse, UnknownCommandError
 from .core.main import AssistantCore
 from .core.context import AssistantContext
@@ -29,7 +29,7 @@ __all__ = [
     "AssistantResponse",
     "UnknownCommandError",
     "AssistantContext",
-    "GeminiPlanner",
+    "OpenRouterPlanner",
     "PlannerResult",
     "LearningPlan",
     "PlannerUnavailable",

@@ -16,13 +16,13 @@ assistant/
 │   ├── main.py           # Çekirdek bootstrap ve modül yükleme
 │   └── updater.py        # Güvenli modül indirme ve yeniden yükleme
 ├── ai/
-│   └── gemini.py         # Gemini 2.5 Flash tabanlı planlayıcı
+│   └── maverick.py       # OpenRouter Llama 4 Maverick tabanlı planlayıcı
 ├── automation/
 │   ├── apps.py           # Windows uygulamalarını açma / kapatma
 │   ├── files.py          # Dosya arama, masaüstü/belgeler kısayollarını çözme ve şablon yardımcıları
 │   ├── excel.py          # openpyxl tabanlı Excel otomasyonu
 │   ├── system.py         # Pano, ekran görüntüsü, medya, ses, yeniden başlatma ve PowerShell kontrolü
-│   ├── design.py         # Gemini ile logo tasarımları üretip kalıcı klasöre kaydeder
+│   ├── design.py         # OpenRouter yönlendirmeli logo tasarımları üretir ve kalıcı klasöre kaydeder
 │   ├── spotify.py        # Spotify masaüstünü yerel kısayollarla kontrol eder
 │   ├── vision.py         # OCR temelli ekran okuma ve çeviri yardımcıları
 │   └── web.py            # Tarayıcı açma, arama ve medya komutları
@@ -86,7 +86,7 @@ assistant/
   `validate_module_source` ile tehlikeli import/çağrı denetimi yapar ve gerekirse
   ayrı bir alt süreçte `py_compile` çalıştırarak güvenlik kontrolünden geçirir.
 - `ModuleGenerator` (bkz. `assistant/generate_module.py`), “sesli komutla modül
-  oluştur” senaryoları için Gemini API'sinden Python kodu ister, AST tabanlı
+  oluştur” senaryoları için OpenRouter Maverick modelinden Python kodu ister, AST tabanlı
   kontrollerden geçirir ve sonuç dosyasını `assistant/modules/` dizinine kaydeder.
 - Örnek olarak `assistant/modules/screen_brightness.py`, oluşturulan kodu
   modüler bir yapıda sunar ve gerçek parlaklık ayarı `ai_extensions` alt
@@ -101,9 +101,9 @@ Sekmeler:
 - **Features** – Dosya yönetimi, uygulama kontrolü, web otomasyonu gibi modülleri tek tıklamayla etkin/pasif yapar.
 - **Premium** – Auto-self improvement, adaptif kişilik, lisans anahtarı girişi ve neural log görüntüleme.
 - **System Controls** – Ses/parlaklık sürgüleri, yeniden başlatma zamanlayıcısı, disk temizleme ve PowerShell konsolu.
-- **Design Studio** – Gemini destekli logo üretimi, önizleme ve `C:/harman/designs` klasörüne kaydetme.
+- **Design Studio** – OpenRouter destekli logo üretimi, önizleme ve `C:/harman/designs` klasörüne kaydetme.
 - **Learning & Memory** – Konuşma geçmişi, öğrenilen komut sayısı, `self_update_log.txt` ve `self_diagnostics_report.txt` içeriği.
-- **Settings** – Tema, renk paleti, ses hızı/perdesi, Gemini API anahtarı ve TTS uç noktası.
+- **Settings** – Tema, renk paleti, ses hızı/perdesi, OpenRouter API anahtarı ve TTS uç noktası.
 - **Web Tools** – Google/YouTube araması, resmi site ve tarayıcı kısayolları ile son 10 arama geçmişi.
 
 ## Sesli Asistan Entegrasyonu
@@ -111,14 +111,14 @@ Sekmeler:
 - `SpeechRecognizer.listen` metodu Google Speech API'yi kullanır; ortam gürültüsüne uyum sağlamak için dinamik eşik ayarı, daha uzun bekleme süresi ve alternatif sonuç kontrolü ile Türkçe kelimelerin kaçırılması azaltılır.
 - `SpeechSynthesizer.speak`, URL'leri temizleyip `gradio_client` aracılığıyla `/tts_generate` uç noktasına istek gönderir; dönen MP3 veya WAV çıktıları PyAudio ile çalınır.
 - `assistant.controller.VoiceAssistantController`, `audio.tts_player` ve `audio.mic_vad_monitor` ile birlikte barge-in davranışını yönetir; `webrtcvad` yalnızca gerçek konuşmayı algıladığında TTS'i durdurur ve tekrar dinlemeyi başlatır.
-- Wake-word işleyici, kullanıcı duygusuna göre neşeli/esprili/kararlı yanıtlar oluşturur, tercih ettiğiniz yeni uyandırma kelimelerini kalıcı olarak saklar ve kısa süreli sohbet modunda yeniden seslenmenizi beklemeden sizi dinlemeye devam eder. Başarısızlık halinde izin ister, kabul edilirse Gemini ile yeni çözüm araştırır.
+- Wake-word işleyici, kullanıcı duygusuna göre neşeli/esprili/kararlı yanıtlar oluşturur, tercih ettiğiniz yeni uyandırma kelimelerini kalıcı olarak saklar ve kısa süreli sohbet modunda yeniden seslenmenizi beklemeden sizi dinlemeye devam eder. Başarısızlık halinde izin ister, kabul edilirse OpenRouter ile yeni çözüm araştırır.
 - Konuşma hafızası modülü, diyalog özetlerini ve görev sonuçlarını kaydederek “daha önce ne konuştuk” gibi takip sorularını yanıtlamayı sağlar.
 - `automation.vision` modülü, ekran görüntülerini OCR ile okur, `googletrans` yardımıyla çeviri üretir ve OCR/şablon eşleşmeleriyle ekrandaki hedeflere tıklamayı destekler.
 
 ## Öğrenme Döngüsü
 
 - `KnowledgeStore`, Windows'ta `C:\harman\knowledge.json`, diğer ortamlarda ise depo kökündeki `harman_data/knowledge.json` dosyasında komutlara dair çözümleri, öğrenilmiş makroları ve kullanıcı tercihlerini (ör. özel uyandırma kelimeleri) saklar.
-- `LearningManager`, komut çalışmadan önce daha önce bulunan yolları dener; başarısızlık durumunda `automation.apps.find_application_candidates` fonksiyonu ile Start Menu ve Program Files dizinlerini tarar ve Gemini planlayıcısını kullanarak yeni komut dizileri veya `powershell` talimatları üretir.
+- `LearningManager`, komut çalışmadan önce daha önce bulunan yolları dener; başarısızlık durumunda `automation.apps.find_application_candidates` fonksiyonu ile Start Menu ve Program Files dizinlerini tarar ve OpenRouter planlayıcısını kullanarak yeni komut dizileri veya `powershell` talimatları üretir.
 - `SelfUpdateWorkspace`, aynı kalıcı dizindeki `self-updates` klasörünü kullanarak Harman'ın kendi komut kayıtlarını ve davranışlarını dinamik olarak güncellemesine izin verir; `self_guncelle` komutu bu çalışma alanına yeni kod ekler.
 - `assistant.logging_utils` modülü, logları hem konsola hem de `logs/assistant.log` dosyasına yönlendirir; `debug_ac` / `debug_kapat` komutlarıyla seviye yönetilir.
 - Yeni bir çözüm bulunduğunda, tekrar kullanabilmek için depoya kaydedilir ve kullanıcıya öğrenildiği bildirilir.

@@ -142,7 +142,7 @@ class AssistantCore:
             self.reload_module(module_name)
 
     def generate_module(self, prompt: str, module_name: Optional[str] = None) -> Path:
-        """Generate a brand-new module using the Gemini helper.
+        """Generate a brand-new module using the OpenRouter helper.
 
         Parameters
         ----------
@@ -160,7 +160,7 @@ class AssistantCore:
             storage_path=self.storage_path,
             blocked_imports=self._blocked_imports,
             blocked_calls=self._blocked_calls,
-            gemini_api_key=self._settings.get("api_keys", {}).get("gemini", ""),
+            openrouter_api_key=self._settings.get("api_keys", {}).get("openrouter", ""),
         )
         module_path = result.create_module(prompt, suggested_name=module_name)
         self.reload_module(module_path.stem)

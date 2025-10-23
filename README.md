@@ -16,21 +16,21 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🔈 **Sistem Sesi Yönetimi** – pycaw ile ses seviyesini yüzdelik olarak ayarlama veya artırıp azaltma (`assistant.automation.system`).
 - 🖱️ **Fare & ⌨️ Klavye Komutları** – PyAutoGUI ile fare hareketi, tıklama, kaydırma ve klavye kısayollarını sesle tetikleme (`assistant.automation.system`).
 - 🎶 **Spotify Entegrasyonu** – Masaüstü uygulamasını yerel kısayollarla açar, oynatır/durdurur, parça atlar, favori ekler ve çalan şarkıyı öğrenmeye çalışır (`assistant.automation.spotify`).
-- 🎨 **Görsel Tasarım** – Gemini ile açıklamaya göre logo tasarımı üretir ve çıktıları kalıcı tasarım klasörüne kaydeder (`assistant.automation.design`).
+- 🎨 **Görsel Tasarım** – OpenRouter yönlendirmeli logo tasarımı üretir ve çıktıları kalıcı tasarım klasörüne kaydeder (`assistant.automation.design`).
 - 🧠 **Öğrenen Hafıza** – Başarısız komutlarda uygulama yollarını veya çok adımlı çözümleri keşfeder; yeni komut dizilerini ve kullanıcı tercihlerini Windows'ta `C:\harman\knowledge.json`, diğer ortamlarda ise depo kökündeki `harman_data/knowledge.json` dosyasında saklar (`assistant.learning`).
 - 🧪 **Kendini Geliştirme Atölyesi** – `self_guncelle` komutu ile Harman kendi kod tabanına Python parçacıkları uygulayabilir, güncellemeleri aynı kalıcı dizindeki `self-updates` klasörüne kaydedip her başlangıçta yeniden yükler.
 - 🧾 **Log & Debug Modu** – `debug_ac`, `debug_kapat` ve `debug_durum` komutları ayrıntılı logları açıp kapatır; çıktı hem konsola hem de `C:\harman\logs\assistant.log` (veya `harman_data/logs/assistant.log`) dosyasına yazılır.
 - 🗣️ **Konuşma Hafızası** – Önceki diyalogları ve sonuçlarını hatırlayıp “ne konuşmuştuk” gibi sorulara özet verir, kişisel hitap tercihlerinizi saklar (`assistant.learning.conversation`).
-- ⚡ **Gemini Tabanlı Öğrenme** – Bilinmeyen görevlerde Gemini planlayıcısı yeni komut dizileri veya PowerShell talimatları üretip kalıcı hafızaya ekler.
+- ⚡ **OpenRouter Tabanlı Öğrenme** – Bilinmeyen görevlerde Maverick planlayıcısı yeni komut dizileri veya PowerShell talimatları üretip kalıcı hafızaya ekler.
 - 🔊 **Sesli Etkileşim Arayüzleri** – Gradio tabanlı yerel TTS istemcisi ( `/tts_generate` ), barge-in destekli `audio.tts_player` + `audio.mic_vad_monitor` bileşenleri ve duygusal ton seçimi (`assistant.speech`, `assistant.controller`).
 - 🪟 **Durum Pop-up'ı** – Sesli oturumlar boyunca ekranın sağ üstünde "Harman sizi dinliyor", "Düşünüyor…", "İşlem uygulanıyor…" gibi gerçek zamanlı durum kartları gösterir (`assistant/ui/status_popup.py`, `assistant/voice.py`).
 - 🖥️ **Masaüstü Kontrol Paneli** – CustomTkinter tabanlı yeni arayüz; koyu temalı neon vurgular, durum widget'ları ve tüm özelliklerin tek panelden yönetimi (`assistant/ui/desktop_app.py`).
 - 🧰 **Ses Modunda Oto-Gelişim Motoru** – Sesli oturumlar sırasında kaynak kodu tarayıp başarısız komutlardan ders çıkarır, gerekirse yeni yardımcı modüller üretir ve sürüm numarasını günceller (`assistant/self_improvement_engine.py`).
-- 🗣️ **Duygu Odaklı Diyalog** – Gemini planlayıcısının ürettiği doğal konuşmalar ve duygusal tepkilerle sohbet hissi (`assistant.voice`).
+- 🗣️ **Duygu Odaklı Diyalog** – OpenRouter planlayıcısının ürettiği doğal konuşmalar ve duygusal tepkilerle sohbet hissi (`assistant.voice`).
 - 👁️‍🗨️ **Ekran Analizi & Çeviri** – Anlık ekran görüntüsünü OCR ile okuyup Türkçe'ye çevirebilir, son analizleri tekrar hatırlatır (`assistant.automation.vision`).
 - 👆 **Ekran Üzerinde Hedefleme** – OCR çıktıları veya referans görsellerle eşleşip istenen metin/ikon üzerine tıklayabilir (`assistant.automation.vision`).
 - 🔁 **Başarısız Komutlarda Geri Bildirim** – Harman görevi tamamlayamadığında nedenini bildirir, izin alırsa araştırıp yeniden dener ve öğrendiğini kaydeder (`assistant.voice`).
-- 🤖 **Gemini Planlayıcısı** – Doğal dil komutlarını komut setine dönüştürmek için Google Gemini 2.5 Flash entegrasyonu (`assistant.ai`).
+- 🤖 **OpenRouter Planlayıcısı** – Doğal dil komutlarını komut setine dönüştürmek için Llama 4 Maverick entegrasyonu (`assistant.ai`).
 - 🖼️ **OCR** ve 📄 **PDF** gibi isteğe bağlı eklentiler (`assistant.plugins`).
 - 💡 **CLI Deneyimi** – Terminal üzerinden tek komut veya etkileşimli kullanım (`python -m assistant.cli`).
 
@@ -54,7 +54,7 @@ aracılığıyla güvenli güncellemeleri destekliyor. Mimari üç ana bileşend
    manifestlerini okuyup yeni modülleri indirir, AST tabanlı güvenlik kontrolü
    uygular ve gerekirse sand-box içinde derleyerek sisteme ekler.
 3. **Modül Üreticisi (`assistant/generate_module.py`)** – "Sesli komutla yeni
-   modül oluştur" benzeri taleplerde Gemini API'sini kullanarak Python kodu
+   modül oluştur" benzeri taleplerde OpenRouter Maverick modelini kullanarak Python kodu
    üretir, tehlikeli import ve fonksiyon çağrılarını filtreler ve sonucu
    `assistant/modules/` dizinine kaydeder.
 
@@ -201,7 +201,7 @@ PostgreSQL gibi farklı bir veritabanı kullanacaksanız `.env` dosyasında `DAT
    setx TTS_ENDPOINT_URL "http://127.0.0.1:7860/"
    setx TTS_SPEED "1.0"
    setx TTS_PITCH "1.0"
-   setx GEMINI_API_KEY "AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
+   setx OPENROUTER_API_KEY "sk-your-openrouter-key"
    ```
 
    > PowerShell yerine Komut İstemi kullanıyorsanız `set TTS_ENDPOINT_URL=...` sözdizimini tercih edin. macOS/Linux tarafında `export TTS_ENDPOINT_URL=...` şeklinde ayarlayabilirsiniz.
@@ -217,9 +217,9 @@ PostgreSQL gibi farklı bir veritabanı kullanacaksanız `.env` dosyasında `DAT
 
    Alternatif olarak `windows_setup.bat` betiğinden **[2] Sesli asistan (VOICE)** seçeneğini kullanabilirsiniz.
 
-   Asistan açıldığında yerel TTS sunucunuz üzerinden sizi doğal bir Türkçe sesle karşılar. Varsayılan olarak "Harman" diyerek uyandırabilirsiniz; ayrıca "Artık sana Berkan diye seslenmek istiyorum" gibi bir cümle kurduğunuzda bu tercih kalıcı hafızaya eklenir ve bir sonraki oturumda da geçerli olur. Harman konuşmanız bitene kadar bekler, cevabını verdikten sonra kısa süre daha aktif kalarak ek sorularınızı siz yeniden seslenmeden dinler. Gemini planlayıcısı gerektiğinde birden fazla komutu sırayla üretip çalıştırır; Harman istediğiniz web sayfalarını açar, YouTube videolarını başlatır, dosya/klasör oluşturur, Spotify'ı yönetir, medya ve sistem sesini ayarlar, zamanlanmış yeniden başlatmalar oluşturur, PowerShell komutları çalıştırır, HTML bakım sayfası hazırlayabilir veya açıklamasını verdiğiniz logoları Gemini ile üretip `C:\harman\designs` klasörüne kaydedebilir. Komut üretilemediğinde duygunuza göre neşeli, esprili, kararlı ya da empatik bir üslupla sohbet ederek yanıt verir.
+Asistan açıldığında yerel TTS sunucunuz üzerinden sizi doğal bir Türkçe sesle karşılar. Varsayılan olarak "Harman" diyerek uyandırabilirsiniz; ayrıca "Artık sana Berkan diye seslenmek istiyorum" gibi bir cümle kurduğunuzda bu tercih kalıcı hafızaya eklenir ve bir sonraki oturumda da geçerli olur. Harman konuşmanız bitene kadar bekler, cevabını verdikten sonra kısa süre daha aktif kalarak ek sorularınızı siz yeniden seslenmeden dinler. OpenRouter planlayıcısı gerektiğinde birden fazla komutu sırayla üretip çalıştırır; Harman istediğiniz web sayfalarını açar, YouTube videolarını başlatır, dosya/klasör oluşturur, Spotify'ı yönetir, medya ve sistem sesini ayarlar, zamanlanmış yeniden başlatmalar oluşturur, PowerShell komutları çalıştırır, HTML bakım sayfası hazırlayabilir veya açıklamasını verdiğiniz logoları Maverick modeliyle tasarlayıp `C:\harman\designs` klasörüne kaydedebilir. Komut üretilemediğinde duygunuza göre neşeli, esprili, kararlı ya da empatik bir üslupla sohbet ederek yanıt verir.
 
-Harman bir komutu yerine getiremediğinde (örneğin "Epic Games" uygulamasını bulamamak veya "15 saniye sonra yeniden başlat" talimatını tanımlayamamak gibi) önce Windows'taki Start Menu kısayollarını ve yaygın program dizinlerini tarayarak yeni yollar keşfetmeye çalışır, ardından Gemini planlayıcısını "öğrenme" modunda çağırarak mevcut komutlardan veya `powershell` aracından yeni bir çözüm çıkarır. Başarılı olduğunda komut dizisini kalıcı hafıza dosyasına kaydeder: Windows'ta varsayılan olarak `C:\harman\knowledge.json`, diğer ortamlarda depo kökündeki `harman_data/knowledge.json`. Aynı komutu tekrar verdiğinizde önce bu bilgiye başvurarak zamanı boşa harcamaz. Uyandırma kelimeleri de aynı dosyada saklanır, böylece sonraki oturumlarda "Berkan" gibi yeni çağrılar geçerli kalır. "Harman çıkış" (veya seçtiğiniz yeni uyandırma kelimesiyle "çıkış") dediğinizde oturum sonlanır.
+Harman bir komutu yerine getiremediğinde (örneğin "Epic Games" uygulamasını bulamamak veya "15 saniye sonra yeniden başlat" talimatını tanımlayamamak gibi) önce Windows'taki Start Menu kısayollarını ve yaygın program dizinlerini tarayarak yeni yollar keşfetmeye çalışır, ardından OpenRouter planlayıcısını "öğrenme" modunda çağırarak mevcut komutlardan veya `powershell` aracından yeni bir çözüm çıkarır. Başarılı olduğunda komut dizisini kalıcı hafıza dosyasına kaydeder: Windows'ta varsayılan olarak `C:\harman\knowledge.json`, diğer ortamlarda depo kökündeki `harman_data/knowledge.json`. Aynı komutu tekrar verdiğinizde önce bu bilgiye başvurarak zamanı boşa harcamaz. Uyandırma kelimeleri de aynı dosyada saklanır, böylece sonraki oturumlarda "Berkan" gibi yeni çağrılar geçerli kalır. "Harman çıkış" (veya seçtiğiniz yeni uyandırma kelimesiyle "çıkış") dediğinizde oturum sonlanır.
 
 Konuşmalarınız da aynı hafızaya kaydedildiği için "daha önce ne konuşmuştuk" gibi sorulara Harman son diyalogların özetini vererek yanıt verebilir. Ekranda açık olan içerikleri anlaması gerekiyorsa `ekran_oku` ile OCR sonuçlarını okuyabilir, `ekran_cevir` komutuyla görüntüdeki metni Türkçe'ye çevirebilir, `ekran_son` ile de en son analiz ettiği içeriği tekrar hatırlatabilir. İhtiyaç halinde `ekran_tikla` komutuyla belirttiğiniz metni (veya dosya yolunu verdiğiniz bir görseli) bulur ve otomatik olarak üzerine tıklar. Bu komutlar Google'ın çeviri servisinden yararlandığı için aktif bir internet bağlantısı gerektirir.
 
@@ -237,7 +237,7 @@ Bir görev gerçekten başarısız olursa Harman size "tekrar denememi ister mis
 - `assistant/automation`: Dosya sistemi, uygulama kontrolü, Excel ve sistem düzeyi yardımcılar.
 - `assistant/speech`: Ses tanıma ve ses sentezi için sarmalayıcılar.
 - `audio/`: Barge-in destekli TTS oynatımı ve mikrofon VAD monitörü yardımcıları.
-- `assistant/ai`: Gemini tabanlı planlayıcı bileşenleri.
+- `assistant/ai`: OpenRouter tabanlı planlayıcı bileşenleri.
 - `assistant/plugins`: PDF ve OCR gibi isteğe bağlı modüller.
 - `assistant/cli.py`: Terminal tabanlı deneyim.
 - `assistant/voice.py`: Sesle tetiklenen deneyim için giriş noktası.

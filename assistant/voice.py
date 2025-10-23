@@ -13,7 +13,7 @@ import unicodedata
 from collections import deque
 from typing import Any, Deque, Iterable, List, Optional, Sequence, Set, Tuple
 
-from assistant.ai import GeminiPlanner, PlannerResult, PlannerUnavailable
+from assistant.ai import OpenRouterPlanner, PlannerResult, PlannerUnavailable
 from assistant.controller import VoiceAssistantController
 from assistant.core.assistant import JarvisAssistant, UnknownCommandError
 from assistant.core.context import AssistantContext
@@ -316,7 +316,7 @@ def _run_command_sequence(assistant: JarvisAssistant, commands: Sequence[str]) -
 def _attempt_learning(
     user_text: str,
     assistant: JarvisAssistant,
-    planner: GeminiPlanner | None,
+    planner: OpenRouterPlanner | None,
 ) -> Optional[Tuple[bool, str, str]]:
     try:
         learning = getattr(assistant, "learning", None)
@@ -406,11 +406,11 @@ def run_voice_assistant() -> int:
         conversation_active = False
         last_interaction = 0.0
 
-        planner: GeminiPlanner | None
+        planner: OpenRouterPlanner | None
         try:
-            planner = GeminiPlanner(api_key=os.getenv("GEMINI_API_KEY"))
+            planner = OpenRouterPlanner(api_key=os.getenv("OPENROUTER_API_KEY"))
         except PlannerUnavailable as exc:
-            print(f"Gemini planlayıcısı devre dışı: {exc}")
+            print(f"OpenRouter planlayıcısı devre dışı: {exc}")
             planner = None
 
         if len(wake_words) == 1:
@@ -553,7 +553,7 @@ def run_voice_assistant() -> int:
                         _set_status("Araştırıyor…", tone="research")
                         plan = planner.plan(command_text)
                     except PlannerUnavailable as exc:
-                        print(f"Gemini planlayıcısı pasif hale getirildi: {exc}")
+                        print(f"OpenRouter planlayıcısı pasif hale getirildi: {exc}")
                         planner = None
                 if plan is None and planner is None:
                     _set_status("İşlem uygulanıyor…", tone="working")

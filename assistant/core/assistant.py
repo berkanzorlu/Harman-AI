@@ -649,7 +649,7 @@ class JarvisAssistant:
                 ),
                 Command(
                     "tasarim_logo",
-                    "Gemini ile logo tasarımı oluşturur.",
+                    "OpenRouter destekli logo tasarımı oluşturur.",
                     design_logo_handler,
                     aliases=("logo_olustur", "gorsel_olustur"),
                 ),

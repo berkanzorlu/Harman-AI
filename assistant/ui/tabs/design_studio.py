@@ -1,4 +1,4 @@
-"""Design studio tab to drive Gemini powered logo creation."""
+"""Design studio tab to drive OpenRouter powered logo creation."""
 from __future__ import annotations
 
 import threading
@@ -107,7 +107,7 @@ class DesignStudioTab(BaseTab):
             self.status_label.configure(text="Lütfen logo açıklaması girin.")
             return
 
-        self.status_label.configure(text="Gemini ile tasarlanıyor...")
+        self.status_label.configure(text="OpenRouter ile tasarlanıyor...")
         self.generate_button.configure(state="disabled")
 
         def _worker() -> None:

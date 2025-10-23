@@ -60,8 +60,8 @@ if not defined TTS_SPEED (
 if not defined TTS_PITCH (
     set "TTS_PITCH=1.0"
 )
-if not defined GEMINI_API_KEY (
-    set "GEMINI_API_KEY=AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
+if not defined OPENROUTER_API_KEY (
+    set "OPENROUTER_API_KEY=sk-your-openrouter-key"
 )
 echo.
 echo Harman AI hazir! Lutfen calistirmak istediginiz modu secin:

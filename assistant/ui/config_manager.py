@@ -57,7 +57,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "accent": "Neon",
         "voice_speed": 1.0,
         "voice_pitch": 1.0,
-        "gemini_api_key": "",
+        "openrouter_api_key": "",
         "tts_endpoint": "http://127.0.0.1:7860/",
     },
     "web_tools": {
