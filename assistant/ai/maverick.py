@@ -67,9 +67,8 @@ class OpenRouterPlanner:
             raise PlannerUnavailable(str(exc)) from exc
 
         raw_text = self._extract_text(payload)
-        try:
-            data = json.loads(raw_text)
-        except json.JSONDecodeError:
+        data = self._parse_json_payload(raw_text)
+        if data is None:
             LOGGER.warning("Maverick çıktısı JSON formatında değil: %s", raw_text)
             data = {"say": raw_text.strip() or "Hazırım.", "command": None}
 
@@ -101,9 +100,8 @@ class OpenRouterPlanner:
             raise PlannerUnavailable(str(exc)) from exc
 
         raw_text = self._extract_text(payload)
-        try:
-            data = json.loads(raw_text)
-        except json.JSONDecodeError:
+        data = self._parse_json_payload(raw_text)
+        if data is None:
             LOGGER.warning("Maverick öğrenme çıktısı JSON formatında değil: %s", raw_text)
             data = {}
 
@@ -194,6 +192,49 @@ class OpenRouterPlanner:
             LOGGER.warning("Maverick yanıtı beklenen formatta değil: %s", payload)
             return "{}"
         return content
+
+    def _parse_json_payload(self, raw_text: str) -> Optional[dict]:
+        """Extract JSON content even if the model adds extra prose."""
+
+        try:
+            return json.loads(raw_text)
+        except json.JSONDecodeError:
+            candidate = self._find_json_block(raw_text)
+            if candidate is None:
+                return None
+            try:
+                return json.loads(candidate)
+            except json.JSONDecodeError:
+                return None
+
+    @staticmethod
+    def _find_json_block(raw_text: str) -> Optional[str]:
+        start = raw_text.find("{")
+        if start == -1:
+            return None
+        depth = 0
+        in_string = False
+        escape = False
+        for index in range(start, len(raw_text)):
+            char = raw_text[index]
+            if in_string:
+                if escape:
+                    escape = False
+                elif char == "\\":
+                    escape = True
+                elif char == '"':
+                    in_string = False
+                continue
+            if char == '"':
+                in_string = True
+                continue
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return raw_text[start : index + 1]
+        return None
 
     @staticmethod
     def _extract_static_text(payload: dict) -> str:

@@ -39,7 +39,7 @@ def query_maverick(messages: List[Dict[str, Any]]) -> Dict[str, Any]:
         "X-Title": "Harman AI",
     }
     data = {
-        "model": "meta-llama/llama-4-maverick",
+        "model": "meta-llama/llama-4-maverick:free",
         "messages": messages,
     }
     response = requests.post(
