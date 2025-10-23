@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import customtkinter as ctk
 
+from assistant.speech.voices import XTTS_SPEAKERS
 from assistant.ui.config_manager import DEFAULT_CONFIG
 
 from .base import BaseTab, NEON_PRIMARY, TEXT_PRIMARY, TEXT_MUTED
@@ -78,15 +79,26 @@ class SettingsTab(BaseTab):
         self.pitch_slider.grid(row=3, column=1, padx=16, pady=(10, 4), sticky="ew")
         ctk.CTkLabel(row, textvariable=self.pitch_value, text_color=TEXT_MUTED, font=("Segoe UI", 12)).grid(row=3, column=2, padx=16, pady=(10, 4))
 
-        ctk.CTkLabel(row, text="OpenRouter API Anahtarı", text_color=TEXT_PRIMARY, font=("Segoe UI", 13, "bold")).grid(row=4, column=0, padx=16, pady=(10, 4), sticky="w")
+        ctk.CTkLabel(row, text="Ses Tonu", text_color=TEXT_PRIMARY, font=("Segoe UI", 13, "bold")).grid(row=4, column=0, padx=16, pady=(10, 4), sticky="w")
+        self.voice_option = ctk.CTkOptionMenu(
+            row,
+            values=XTTS_SPEAKERS,
+            fg_color="#2c3050",
+            button_color=NEON_PRIMARY,
+            command=self._set_voice_tone,
+        )
+        self.voice_option.set(settings.get("voice_tone", XTTS_SPEAKERS[0]))
+        self.voice_option.grid(row=4, column=1, columnspan=2, padx=16, pady=(10, 4), sticky="ew")
+
+        ctk.CTkLabel(row, text="OpenRouter API Anahtarı", text_color=TEXT_PRIMARY, font=("Segoe UI", 13, "bold")).grid(row=5, column=0, padx=16, pady=(10, 4), sticky="w")
         self.openrouter_entry = ctk.CTkEntry(row, width=260)
         self.openrouter_entry.insert(0, settings.get("openrouter_api_key", ""))
-        self.openrouter_entry.grid(row=4, column=1, columnspan=2, padx=16, pady=(10, 4), sticky="ew")
+        self.openrouter_entry.grid(row=5, column=1, columnspan=2, padx=16, pady=(10, 4), sticky="ew")
 
-        ctk.CTkLabel(row, text="TTS Endpoint URL", text_color=TEXT_PRIMARY, font=("Segoe UI", 13, "bold")).grid(row=5, column=0, padx=16, pady=(10, 4), sticky="w")
+        ctk.CTkLabel(row, text="TTS Endpoint URL", text_color=TEXT_PRIMARY, font=("Segoe UI", 13, "bold")).grid(row=6, column=0, padx=16, pady=(10, 4), sticky="w")
         self.tts_entry = ctk.CTkEntry(row, width=260)
         self.tts_entry.insert(0, settings.get("tts_endpoint", ""))
-        self.tts_entry.grid(row=5, column=1, columnspan=2, padx=16, pady=(10, 4), sticky="ew")
+        self.tts_entry.grid(row=6, column=1, columnspan=2, padx=16, pady=(10, 4), sticky="ew")
 
         ctk.CTkButton(
             row,
@@ -94,7 +106,7 @@ class SettingsTab(BaseTab):
             fg_color="#2c3050",
             hover_color="#5f3bd9",
             command=self._reset_defaults,
-        ).grid(row=6, column=0, columnspan=3, padx=16, pady=(16, 12), sticky="ew")
+        ).grid(row=7, column=0, columnspan=3, padx=16, pady=(16, 12), sticky="ew")
 
         row.grid_columnconfigure(1, weight=1)
 
@@ -107,6 +119,7 @@ class SettingsTab(BaseTab):
         self.speed_value.set(f"{settings.get('voice_speed', 1.0):.1f}")
         self.pitch_slider.set(settings.get("voice_pitch", 1.0))
         self.pitch_value.set(f"{settings.get('voice_pitch', 1.0):.1f}")
+        self.voice_option.set(settings.get("voice_tone", XTTS_SPEAKERS[0]))
         self.openrouter_entry.delete(0, "end")
         self.openrouter_entry.insert(0, settings.get("openrouter_api_key", ""))
         self.tts_entry.delete(0, "end")
@@ -127,6 +140,9 @@ class SettingsTab(BaseTab):
         self.pitch_value.set(f"{value:.1f}")
         self.app.config_manager.set_value("settings", "voice_pitch", value=float(value))
 
+    def _set_voice_tone(self, value: str) -> None:
+        self.app.config_manager.set_value("settings", "voice_tone", value=value)
+
     def _reset_defaults(self) -> None:
         defaults = dict(DEFAULT_CONFIG.get("settings", {}))
         self.app.config_manager.set_value("settings", value=defaults)
@@ -135,6 +151,7 @@ class SettingsTab(BaseTab):
     def apply_changes(self) -> None:
         self.app.config_manager.set_value("settings", "openrouter_api_key", value=self.openrouter_entry.get().strip())
         self.app.config_manager.set_value("settings", "tts_endpoint", value=self.tts_entry.get().strip())
+        self.app.config_manager.set_value("settings", "voice_tone", value=self.voice_option.get())
 
 
 __all__ = ["SettingsTab"]

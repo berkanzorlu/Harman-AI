@@ -6,7 +6,7 @@ import logging
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Optional, cast
+from typing import Callable, Iterable, Optional, cast
 
 from assistant.learning import KnowledgeStore, LearningManager, SelfUpdateWorkspace
 from assistant.logging_utils import (
@@ -16,6 +16,8 @@ from assistant.logging_utils import (
     is_debug_logging_enabled,
     setup_logging,
 )
+from assistant.speech.speech import DEFAULT_VOICE_TONE
+from assistant.speech.voices import XTTS_SPEAKERS
 
 LOGGER = logging.getLogger(__name__)
 
@@ -63,6 +65,11 @@ class JarvisAssistant:
         self.self_updates = self_update_workspace or SelfUpdateWorkspace(self.knowledge)
         self._debug_enabled = False
         self._log_file_path = str(get_log_file_path())
+        self._voice_lookup = {voice.lower(): voice for voice in XTTS_SPEAKERS}
+        self._voice_tone = self._resolve_voice_choice(
+            self._load_stored_voice_tone()
+        ) or DEFAULT_VOICE_TONE
+        self.on_voice_tone_change: Optional[Callable[[str], None]] = None
         self._restore_debug_state()
         self._bootstrap_default_commands()
         try:
@@ -79,6 +86,50 @@ class JarvisAssistant:
     def register_many(self, commands: Iterable[Command]) -> None:
         for command in commands:
             self.register(command)
+
+    # ------------------------------------------------------------------
+    # Voice helpers
+    # ------------------------------------------------------------------
+    def _load_stored_voice_tone(self) -> str:
+        record = self.knowledge.recall("settings.voice", "tone")
+        if isinstance(record, dict):
+            value = record.get("value")
+            if isinstance(value, str) and value.strip():
+                return value
+        return DEFAULT_VOICE_TONE
+
+    def _resolve_voice_choice(self, choice: Optional[str]) -> Optional[str]:
+        if not choice:
+            return None
+        token = " ".join(str(choice).strip().lower().split())
+        if not token:
+            return None
+        lookup = getattr(self, "_voice_lookup", {voice.lower(): voice for voice in XTTS_SPEAKERS})
+        if token in lookup:
+            return lookup[token]
+        if "erkek" in token:
+            return lookup.get("andrew chipper", "Andrew Chipper")
+        if any(word in token for word in ("kadın", "kadin")):
+            return lookup.get("tanja adelina", "Tanja Adelina")
+        for key, value in lookup.items():
+            if token in key:
+                return value
+        return None
+
+    def _update_voice_tone(self, tone: str, persist: bool = True) -> str:
+        resolved = self._resolve_voice_choice(tone) or DEFAULT_VOICE_TONE
+        self._voice_tone = resolved
+        if persist:
+            self.knowledge.remember("settings.voice", "tone", {"value": resolved})
+        if self.on_voice_tone_change:
+            try:
+                self.on_voice_tone_change(resolved)
+            except Exception as exc:  # pragma: no cover - runtime guard
+                LOGGER.warning("Ses sentezleyici güncellenemedi: %s", exc)
+        return resolved
+
+    def get_voice_tone(self) -> str:
+        return self._voice_tone
 
     # ------------------------------------------------------------------
     # Execution
@@ -185,6 +236,24 @@ class JarvisAssistant:
                 pieces.append(value)
                 index += 1
             return pieces
+
+        def voice_change_handler(ctx: CommandContext) -> str:
+            args = _collect_args(ctx)
+            if not args:
+                showcase = ", ".join(XTTS_SPEAKERS[:6])
+                return (
+                    "Hangi ses tonunu kullanmamı istersiniz? Örnek seçenekler: "
+                    f"{showcase}."
+                )
+            selection = " ".join(args).strip()
+            resolved = self._resolve_voice_choice(selection)
+            if not resolved:
+                showcase = ", ".join(XTTS_SPEAKERS[:6])
+                return (
+                    f"{selection} isminde bir ses bulamadım. Örnek seçenekler: {showcase}."
+                )
+            final = self._update_voice_tone(resolved)
+            return f"Ses tonunu {final} olarak güncelledim."
 
         def open_app_handler(ctx: CommandContext) -> str:
             target = ctx.get("0")
@@ -626,6 +695,12 @@ class JarvisAssistant:
             [
                 Command("yardim", "Komut listesini gösterir.", help_handler, aliases=("help",)),
                 Command("baglam", "Etkin yetenekleri listeler.", context_handler, aliases=("context",)),
+                Command(
+                    "ses_ton",
+                    "XTTS ses tonunu değiştirir.",
+                    voice_change_handler,
+                    aliases=("ses_tonu", "ses_degistir", "sesi_degistir", "voice_tone"),
+                ),
                 Command("uygulama_ac", "Uygulama veya dosya açar.", open_app_handler, aliases=("open",)),
                 Command("uygulama_kapat", "Belirtilen süreci kapatır.", close_app_handler, aliases=("close",)),
                 Command(

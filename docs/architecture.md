@@ -8,7 +8,7 @@ Bu belge, Windows üzerinde tam kontrol sağlamayı hedefleyen Harman AI masaüs
 assistant/
 ├── audio/
 │   ├── mic_vad_monitor.py # webrtcvad + sounddevice tabanlı barge-in dinleme
-│   └── tts_player.py      # Durdurulabilir TTS oynatıcı (Gradio tabanlı akış)
+│   └── tts_player.py      # Durdurulabilir TTS oynatıcı (XTTS + yedek akış)
 ├── core/
 │   ├── assistant.py      # Komut kayıt ve yürütme altyapısı
 │   ├── command.py        # Komut soyutlaması ve bağlam nesneleri
@@ -37,7 +37,7 @@ assistant/
 │   └── ai_extensions/
 │       └── screen_brightness.py # `screen_brightness_control` ile gerçek parlaklık denetimi
 ├── speech/
-│   └── speech.py         # Gradio `gradio_client` + PyAudio tabanlı ses sentezi, URL filtreleme ve speech_recognition sarmalayıcıları
+│   └── speech.py         # Coqui XTTS v2 + ElevenLabs/Gradio yedeği, URL filtreleme ve speech_recognition sarmalayıcıları
 ├── ui/
 │   ├── desktop_app.py    # CustomTkinter sekmeli masaüstü arayüz
 │   ├── tabs/             # Dashboard, Features, Premium, System, Design, Learning, Settings, Web Tools sekmeleri

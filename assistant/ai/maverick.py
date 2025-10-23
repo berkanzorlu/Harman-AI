@@ -143,7 +143,7 @@ class OpenRouterPlanner:
             "Desteklenen komutlar: yardim, baglam, uygulama_ac <uygulama>, uygulama_kapat <süreç>, "
             "dosya_ara <aranan> [klasör], dosya_sil <yol>, dosya_kalici_sil <yol>, klasor_olustur <yol>, "
             "dosya_olustur <yol> [icerik], dosya_ekle <yol> <icerik>, html_bakim <klasör>, medya <aksiyon>, "
-            "tasarim_logo <aciklama> [--konum <klasör>], ses_ayarla <yuzde>, ses_artir [miktar], ses_azalt [miktar], ses_durum, "
+            "tasarim_logo <aciklama> [--konum <klasör>], ses_ayarla <yuzde>, ses_artir [miktar], ses_azalt [miktar], ses_durum, ses_ton <isim>, "
             "sistem_yeniden_baslat [saniye], powershell <komut> [wait=evet/hayir], fare_hareket <x> <y> [süre], "
             "fare_tikla [buton] [adet] [aralık], fare_scroll <miktar>, klavye_yaz <metin>, klavye_tus <tuş...>, "
             "excel_yaz <dosya> <sayfa> <hücre> <değer>, web_ac <adres>, web_ara <ifade>, web_resmi <ifade>, "

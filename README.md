@@ -22,7 +22,7 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🧾 **Log & Debug Modu** – `debug_ac`, `debug_kapat` ve `debug_durum` komutları ayrıntılı logları açıp kapatır; çıktı hem konsola hem de `C:\harman\logs\assistant.log` (veya `harman_data/logs/assistant.log`) dosyasına yazılır.
 - 🗣️ **Konuşma Hafızası** – Önceki diyalogları ve sonuçlarını hatırlayıp “ne konuşmuştuk” gibi sorulara özet verir, kişisel hitap tercihlerinizi saklar (`assistant.learning.conversation`).
 - ⚡ **OpenRouter Tabanlı Öğrenme** – Bilinmeyen görevlerde Maverick planlayıcısı yeni komut dizileri veya PowerShell talimatları üretip kalıcı hafızaya ekler.
-- 🔊 **Sesli Etkileşim Arayüzleri** – Gradio tabanlı yerel TTS istemcisi ( `/tts_generate` ), barge-in destekli `audio.tts_player` + `audio.mic_vad_monitor` bileşenleri ve duygusal ton seçimi (`assistant.speech`, `assistant.controller`).
+- 🔊 **Sesli Etkileşim Arayüzleri** – Coqui XTTS v2 tabanlı çok dilli konuşma sentezi, isteğe bağlı Gradio `/tts_generate` yedeği, barge-in destekli `audio.tts_player` + `audio.mic_vad_monitor` bileşenleri ve duygusal ton seçimi (`assistant.speech`, `assistant.controller`).
 - 🪟 **Durum Pop-up'ı** – Sesli oturumlar boyunca ekranın sağ üstünde "Harman sizi dinliyor", "Düşünüyor…", "İşlem uygulanıyor…" gibi gerçek zamanlı durum kartları gösterir (`assistant/ui/status_popup.py`, `assistant/voice.py`).
 - 🖥️ **Masaüstü Kontrol Paneli** – CustomTkinter tabanlı yeni arayüz; koyu temalı neon vurgular, durum widget'ları ve tüm özelliklerin tek panelden yönetimi (`assistant/ui/desktop_app.py`).
 - 🧰 **Ses Modunda Oto-Gelişim Motoru** – Sesli oturumlar sırasında kaynak kodu tarayıp başarısız komutlardan ders çıkarır, gerekirse yeni yardımcı modüller üretir ve sürüm numarasını günceller (`assistant/self_improvement_engine.py`).
@@ -193,9 +193,11 @@ PostgreSQL gibi farklı bir veritabanı kullanacaksanız `.env` dosyasında `DAT
 
 ### Sesli asistan modu
 
-1. Yerel TTS sunucunuzu başlatın ve HTTP üzerinden erişilebilir olduğundan emin olun (örnek: `http://127.0.0.1:7860/` adresinde çalışan Gradio uygulaması `/tts_generate` uç noktası ile metni sese çevirir).
+1. İlk çalıştırmada Coqui `TTS` kütüphanesi XTTS v2 modelini indireceği için internet bağlantısı gerektiğini unutmayın. GPU mevcutsa otomatik olarak CUDA kullanılır, aksi halde CPU üzerinde çalışır.
 
-2. Çalışma oturumunuzda gerekli ortam değişkenlerini tanımlayın (varsayılanlar kullanılacaksa bu adım opsiyoneldir):
+2. (Opsiyonel) Yerel veya uzak bir Gradio TTS sunucusunu `/tts_generate` uç noktası ile hazır bulundurabilirsiniz. XTTS başarısız olursa Harman otomatik olarak bu uç noktayı dener; ElevenLabs API anahtarınız varsa `ELEVENLABS_API_KEY` ortam değişkenini ve `ELEVENLABS_VOICE_ID` değerini (varsayılan: Buse) tanımlayarak ikinci bir yedek elde edebilirsiniz.
+
+3. Ortam değişkenlerini yapılandırın (varsayılanlar kullanılacaksa bu adım opsiyoneldir):
 
    ```powershell
    setx TTS_ENDPOINT_URL "http://127.0.0.1:7860/"
@@ -207,9 +209,9 @@ PostgreSQL gibi farklı bir veritabanı kullanacaksanız `.env` dosyasında `DAT
    > PowerShell yerine Komut İstemi kullanıyorsanız `set TTS_ENDPOINT_URL=...` sözdizimini tercih edin. macOS/Linux tarafında `export TTS_ENDPOINT_URL=...` şeklinde ayarlayabilirsiniz.
 > Spotify masaüstü kontrolü API gerektirmez; uygulamanın açık olması ve kısayolların çalışması yeterlidir.
 
-2. Mikrofon ve hoparlörünüzün erişilebilir olduğundan emin olun.
+4. Mikrofon ve hoparlörünüzün erişilebilir olduğundan emin olun.
 
-3. Sesli asistanı başlatın:
+5. Sesli asistanı başlatın:
 
    ```bash
    python -m assistant.voice
@@ -217,7 +219,7 @@ PostgreSQL gibi farklı bir veritabanı kullanacaksanız `.env` dosyasında `DAT
 
    Alternatif olarak `windows_setup.bat` betiğinden **[2] Sesli asistan (VOICE)** seçeneğini kullanabilirsiniz.
 
-Asistan açıldığında yerel TTS sunucunuz üzerinden sizi doğal bir Türkçe sesle karşılar. Varsayılan olarak "Harman" diyerek uyandırabilirsiniz; ayrıca "Artık sana Berkan diye seslenmek istiyorum" gibi bir cümle kurduğunuzda bu tercih kalıcı hafızaya eklenir ve bir sonraki oturumda da geçerli olur. Harman konuşmanız bitene kadar bekler, cevabını verdikten sonra kısa süre daha aktif kalarak ek sorularınızı siz yeniden seslenmeden dinler. OpenRouter planlayıcısı gerektiğinde birden fazla komutu sırayla üretip çalıştırır; Harman istediğiniz web sayfalarını açar, YouTube videolarını başlatır, dosya/klasör oluşturur, Spotify'ı yönetir, medya ve sistem sesini ayarlar, zamanlanmış yeniden başlatmalar oluşturur, PowerShell komutları çalıştırır, HTML bakım sayfası hazırlayabilir veya açıklamasını verdiğiniz logoları Maverick modeliyle tasarlayıp `C:\harman\designs` klasörüne kaydedebilir. Komut üretilemediğinde duygunuza göre neşeli, esprili, kararlı ya da empatik bir üslupla sohbet ederek yanıt verir.
+Asistan açıldığında XTTS v2 motoru üzerinden sizi doğal bir Türkçe sesle karşılar. Varsayılan ton "Tanja Adelina"dır; "sesi değiştir", "kadın sesi yap" gibi ifadelerle `ses_ton` komutunu tetikleyerek listedeki 50+ sesteki tonlardan birini seçebilirsiniz. Harman "Hangi ses tonunu kullanmamı istersin?" diyerek seçenekleri sunar ve seçiminizi kalıcı hafızaya kaydeder. Ayrıca "Artık sana Berkan diye seslenmek istiyorum" gibi bir cümle kurduğunuzda bu tercih de hatırlanır ve bir sonraki oturumda geçerli olur. Harman konuşmanız bitene kadar bekler, cevabını verdikten sonra kısa süre daha aktif kalarak ek sorularınızı siz yeniden seslenmeden dinler. OpenRouter planlayıcısı gerektiğinde birden fazla komutu sırayla üretip çalıştırır; Harman istediğiniz web sayfalarını açar, YouTube videolarını başlatır, dosya/klasör oluşturur, Spotify'ı yönetir, medya ve sistem sesini ayarlar, zamanlanmış yeniden başlatmalar oluşturur, PowerShell komutları çalıştırır, HTML bakım sayfası hazırlayabilir veya açıklamasını verdiğiniz logoları Maverick modeliyle tasarlayıp `C:\harman\designs` klasörüne kaydedebilir. Komut üretilemediğinde duygunuza göre neşeli, esprili, kararlı ya da empatik bir üslupla sohbet ederek yanıt verir.
 
 Harman bir komutu yerine getiremediğinde (örneğin "Epic Games" uygulamasını bulamamak veya "15 saniye sonra yeniden başlat" talimatını tanımlayamamak gibi) önce Windows'taki Start Menu kısayollarını ve yaygın program dizinlerini tarayarak yeni yollar keşfetmeye çalışır, ardından OpenRouter planlayıcısını "öğrenme" modunda çağırarak mevcut komutlardan veya `powershell` aracından yeni bir çözüm çıkarır. Başarılı olduğunda komut dizisini kalıcı hafıza dosyasına kaydeder: Windows'ta varsayılan olarak `C:\harman\knowledge.json`, diğer ortamlarda depo kökündeki `harman_data/knowledge.json`. Aynı komutu tekrar verdiğinizde önce bu bilgiye başvurarak zamanı boşa harcamaz. Uyandırma kelimeleri de aynı dosyada saklanır, böylece sonraki oturumlarda "Berkan" gibi yeni çağrılar geçerli kalır. "Harman çıkış" (veya seçtiğiniz yeni uyandırma kelimesiyle "çıkış") dediğinizde oturum sonlanır.
 
@@ -227,7 +229,7 @@ Kendi kendine gelişim için `self_guncelle` komutunu kullanarak küçük Python
 
 Bir görev gerçekten başarısız olursa Harman size "tekrar denememi ister misin?" diye sorar; onayınızla birlikte yeni yollar araştırır, başarılı olursa sonucu kaydeder ve bir dahaki sefere aynı görevi beklemeden gerçekleştirir.
 
-> **Sesli çıktı notu:** Harman'ın TTS altyapısı Gradio `gradio_client` kütüphanesini kullanarak `/tts_generate` uç noktasına istek gönderir. Sunucu MP3 döndürüyorsa pydub ile PCM'e dönüştürülür; yalnızca WAV dönerse doğrudan PyAudio üzerinden çalınır. Yerel sunucudan yanıt gelmezse konuşma metni kaydedilir fakat ses üretilmez. Sağlıklı barge-in davranışı için `PyAudio`, `sounddevice` ve `webrtcvad` kütüphanelerinin kurulu, mikrofon/hoparlör aygıtlarınızın da Windows tarafından görülebilir olması gerekir.
+> **Sesli çıktı notu:** Harman öncelikle Coqui XTTS v2 modelini (`TTS` + `numpy` + `sounddevice`) kullanarak konuşma üretir. XTTS geçici olarak başarısız olursa sırayla ElevenLabs ( `ELEVENLABS_API_KEY` + varsayılan "Buse" sesi ) ve `/tts_generate` uç noktasına sahip Gradio sunucusu devreye girer. Sağlıklı barge-in davranışı için `PyAudio`, `sounddevice` ve `webrtcvad` kütüphanelerinin kurulu, mikrofon/hoparlör aygıtlarınızın da Windows tarafından görülebilir olması gerekir.
 
 > **Durum kartı:** Sesli mod etkinleştiğinde `assistant/ui/status_popup.py` ekranın sağ üstünde küçük bir pencere açarak Harman'ın o anki durumunu ("Harman sizi dinliyor", "Düşünüyor…", "Araştırıyor…", "İşlem uygulanıyor…", "Cevabınızı bekliyorum…" vb.) gösterir. Tkinter çalışma zamanı devre dışıysa pop-up otomatik olarak kapatılır ve sesli deneyim devam eder.
 

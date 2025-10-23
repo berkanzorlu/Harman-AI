@@ -376,7 +376,9 @@ def run_voice_assistant() -> int:
             tts_endpoint=os.getenv("TTS_ENDPOINT_URL", "http://127.0.0.1:7860/"),
             tts_speed=_get_float_env("TTS_SPEED", 1.0),
             tts_pitch=_get_float_env("TTS_PITCH", 1.0),
+            voice_tone=assistant.get_voice_tone(),
         )
+        assistant.on_voice_tone_change = synthesizer.set_voice_tone
         controller = VoiceAssistantController(synthesizer, recognizer)
 
         popup: StatusPopup | None = None
