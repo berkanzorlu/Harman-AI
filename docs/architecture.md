@@ -37,7 +37,7 @@ assistant/
 │   └── ai_extensions/
 │       └── screen_brightness.py # `screen_brightness_control` ile gerçek parlaklık denetimi
 ├── speech/
-│   └── speech.py         # Coqui XTTS v2 + ElevenLabs/Gradio yedeği, URL filtreleme ve speech_recognition sarmalayıcıları
+│   └── speech.py         # Coqui XTTS v2, URL filtreleme ve speech_recognition sarmalayıcıları
 ├── ui/
 │   ├── desktop_app.py    # CustomTkinter sekmeli masaüstü arayüz
 │   ├── tabs/             # Dashboard, Features, Premium, System, Design, Learning, Settings, Web Tools sekmeleri
@@ -46,12 +46,11 @@ assistant/
 │   ├── pdf.py            # PyPDF2 ile PDF okuma
 │   └── ocr.py            # pytesseract tabanlı OCR
 ├── voice.py              # Wake-word tabanlı sesli arayüz + barge-in kontrolü
-└── cli.py                # Terminal arabirimi
 ```
 
 ## Akış
 
-1. **Ses / Metin Girişi** – `SpeechRecognizer` veya CLI kullanıcıdan komut alır.
+1. **Ses Girişi** – `SpeechRecognizer` mikrofon verisini işler ve komut üretir.
 2. **Komut Ayrıştırma** – Metin `JarvisAssistant.handle_text` tarafından ayrıştırılır; birden fazla adım varsa satır satır çalıştırılır.
 3. **Komut Kayıtları** – `CommandRegistry`, komutu doğru işleve yönlendirir.
 4. **İcra** – İlgili modül (ör. `automation.apps`) gerçek işlemi gerçekleştirir.
@@ -75,7 +74,7 @@ assistant/
 1. `Command` nesnesi oluşturun.
 2. Gerekirse yeni bir modül ekleyin (örn. `assistant/automation/outlook.py`).
 3. `JarvisAssistant._bootstrap_default_commands` içerisine veya ayrı bir bootstrap fonksiyonuna kaydedin.
-4. CLI veya sesli katmanda yeni komutu belgelendirin.
+4. Sesli deneyimde yeni komutu belgelendirin.
 
 ## Modül Güncelleyici ve Otomatik Üretim
 
@@ -103,13 +102,13 @@ Sekmeler:
 - **System Controls** – Ses/parlaklık sürgüleri, yeniden başlatma zamanlayıcısı, disk temizleme ve PowerShell konsolu.
 - **Design Studio** – OpenRouter destekli logo üretimi, önizleme ve `C:/harman/designs` klasörüne kaydetme.
 - **Learning & Memory** – Konuşma geçmişi, öğrenilen komut sayısı, `self_update_log.txt` ve `self_diagnostics_report.txt` içeriği.
-- **Settings** – Tema, renk paleti, ses hızı/perdesi, OpenRouter API anahtarı ve TTS uç noktası.
+- **Settings** – Tema, renk paleti, ses tonu ve OpenRouter API anahtarı.
 - **Web Tools** – Google/YouTube araması, resmi site ve tarayıcı kısayolları ile son 10 arama geçmişi.
 
 ## Sesli Asistan Entegrasyonu
 
 - `SpeechRecognizer.listen` metodu Google Speech API'yi kullanır; ortam gürültüsüne uyum sağlamak için dinamik eşik ayarı, daha uzun bekleme süresi ve alternatif sonuç kontrolü ile Türkçe kelimelerin kaçırılması azaltılır.
-- `SpeechSynthesizer.speak`, URL'leri temizleyip `gradio_client` aracılığıyla `/tts_generate` uç noktasına istek gönderir; dönen MP3 veya WAV çıktıları PyAudio ile çalınır.
+- `SpeechSynthesizer.speak`, URL'leri temizleyip Coqui XTTS v2 modelinden alınan PCM verisini `sounddevice`/PyAudio ile doğrudan oynatır.
 - `assistant.controller.VoiceAssistantController`, `audio.tts_player` ve `audio.mic_vad_monitor` ile birlikte barge-in davranışını yönetir; `webrtcvad` yalnızca gerçek konuşmayı algıladığında TTS'i durdurur ve tekrar dinlemeyi başlatır.
 - Wake-word işleyici, kullanıcı duygusuna göre neşeli/esprili/kararlı yanıtlar oluşturur, tercih ettiğiniz yeni uyandırma kelimelerini kalıcı olarak saklar ve kısa süreli sohbet modunda yeniden seslenmenizi beklemeden sizi dinlemeye devam eder. Başarısızlık halinde izin ister, kabul edilirse OpenRouter ile yeni çözüm araştırır.
 - Konuşma hafızası modülü, diyalog özetlerini ve görev sonuçlarını kaydederek “daha önce ne konuştuk” gibi takip sorularını yanıtlamayı sağlar.

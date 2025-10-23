@@ -40,19 +40,6 @@ HUMOR_WORDS = {"şaka", "espri", "guldur", "komik"}
 
 POSITIVE_REPLIES = {"evet", "olur", "lütfen", "tabii", "tekrar", "dene", "tamam", "başla"}
 NEGATIVE_REPLIES = {"hayır", "yok", "gerek", "istemem", "boşver", "hayir", "dur"}
-
-
-def _get_float_env(name: str, default: float) -> float:
-    value = os.getenv(name)
-    if value is None:
-        return default
-    try:
-        return float(value)
-    except ValueError:
-        print(f"[UYARI] {name} değeri sayıya dönüştürülemedi, {default} kullanılacak.")
-        return default
-
-
 def _detect_emotion(text: str) -> str:
     lowered = text.lower()
     if any(word in lowered for word in SAD_WORDS):
@@ -373,10 +360,8 @@ def run_voice_assistant() -> int:
         conversation_memory = ConversationMemory(assistant.knowledge)
         recognizer = SpeechRecognizer()
         synthesizer = SpeechSynthesizer(
-            tts_endpoint=os.getenv("TTS_ENDPOINT_URL", "http://127.0.0.1:7860/"),
-            tts_speed=_get_float_env("TTS_SPEED", 1.0),
-            tts_pitch=_get_float_env("TTS_PITCH", 1.0),
             voice_tone=assistant.get_voice_tone(),
+            voice_language=os.getenv("HARMAN_VOICE_LANGUAGE", "tr"),
         )
         assistant.on_voice_tone_change = synthesizer.set_voice_tone
         controller = VoiceAssistantController(synthesizer, recognizer)

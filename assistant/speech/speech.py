@@ -6,27 +6,14 @@ import contextlib
 import logging
 import os
 import re
-import tempfile
 import threading
-import wave
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Iterable, Optional
 
 try:  # pragma: no cover - optional dependency
     import speech_recognition as sr
 except ImportError:  # pragma: no cover - optional dependency
     sr = None  # type: ignore
-
-try:  # pragma: no cover - optional dependency
-    from gradio_client import Client
-except ImportError:  # pragma: no cover - optional dependency
-    Client = None  # type: ignore
-
-try:  # pragma: no cover - optional dependency
-    from pydub import AudioSegment
-except ImportError:  # pragma: no cover - optional dependency
-    AudioSegment = None  # type: ignore
 
 try:  # pragma: no cover - optional dependency
     import pyaudio
@@ -58,17 +45,12 @@ try:  # pragma: no cover - optional dependency
 except ImportError:  # pragma: no cover - optional dependency
     CoquiTTS = None  # type: ignore
 
-import requests
-
 from assistant.speech.voices import XTTS_SPEAKERS
 
 
 LOGGER = logging.getLogger(__name__)
 
 _VOICE_MODE_EVENT = threading.Event()
-_ELEVENLABS_URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/stream"
-_ELEVENLABS_DEFAULT_VOICE = os.getenv("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM")
-
 DEFAULT_VOICE_TONE = "Tanja Adelina"
 
 _XTTS_LOCK = threading.Lock()
@@ -221,26 +203,16 @@ class SpeechEngineUnavailable(RuntimeError):
 
 @dataclass
 class SpeechSynthesizer:
-    """Text-to-speech wrapper that prefers XTTS with ElevenLabs fallback."""
+    """Text-to-speech wrapper that streams XTTS output in real time."""
 
-    tts_endpoint: str = field(default_factory=lambda: os.getenv("TTS_ENDPOINT_URL", "http://127.0.0.1:7860/"))
-    tts_speed: float = 1.0
-    tts_pitch: float = 1.0
     voice_tone: str = DEFAULT_VOICE_TONE
     voice_language: str = "tr"
     _stop_event: threading.Event = field(default_factory=threading.Event, init=False, repr=False)
     _engine_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
     _active_player: Optional[tuple[Optional[object], Optional[object]]] = field(default=None, init=False, repr=False)
-    _client: Optional[Client] = field(default=None, init=False, repr=False)
-    _client_endpoint: Optional[str] = field(default=None, init=False, repr=False)
     _xtts_disabled: bool = field(default=False, init=False, repr=False)
-    _elevenlabs_disabled: bool = field(default=False, init=False, repr=False)
-    _pending_cleanup: list[Path] = field(default_factory=list, init=False, repr=False)
 
     def __post_init__(self) -> None:
-        self.tts_endpoint = (self.tts_endpoint or "http://127.0.0.1:7860/").strip() or "http://127.0.0.1:7860/"
-        self.tts_speed = self._coerce_float(self.tts_speed, 1.0)
-        self.tts_pitch = self._coerce_float(self.tts_pitch, 1.0)
         self.voice_tone = _resolve_speaker_name(self.voice_tone)
         self.voice_language = (self.voice_language or "tr").strip() or "tr"
 
@@ -253,55 +225,24 @@ class SpeechSynthesizer:
         signal = stop_signal or self._stop_event
         signal.clear()
 
-        if not self._xtts_disabled:
-            try:
-                if self._speak_xtts(clean_text, signal):
-                    self._cleanup_temp_files()
-                    return
-            except SpeechEngineUnavailable as exc:
-                LOGGER.info("XTTS devre dışı bırakıldı: %s", exc)
-                self._xtts_disabled = True
-            except Exception as exc:  # pragma: no cover - runtime guard
-                LOGGER.warning("XTTS sentezi başarısız oldu: %s", exc)
-                self._xtts_disabled = True
-
-        audio_path: Optional[Path] = None
-        if not self._elevenlabs_disabled:
-            try:
-                audio_path = self._synthesize_elevenlabs(clean_text)
-            except SpeechEngineUnavailable as exc:
-                LOGGER.info("ElevenLabs yedeği devre dışı: %s", exc)
-                self._elevenlabs_disabled = True
-            except Exception as exc:  # pragma: no cover - runtime guard
-                LOGGER.warning("ElevenLabs isteği başarısız oldu: %s", exc)
-                if "voice_not_found" in str(exc).lower():
-                    self._elevenlabs_disabled = True
-
-        if audio_path is None and not self._elevenlabs_disabled:
-            self._elevenlabs_disabled = True
-        if audio_path is None:
-            try:
-                audio_path = self._synthesize(clean_text)
-            except SpeechEngineUnavailable as exc:
-                LOGGER.error("TTS istemcisi kullanılamıyor: %s", exc)
-                LOGGER.debug("Seslendirilmek istenen metin: %s", clean_text)
-                return
-            except Exception as exc:  # pragma: no cover - runtime guard
-                LOGGER.warning("TTS çıktısı alınamadı: %s", exc)
-                audio_path = None
-
-        if audio_path is None:
-            LOGGER.warning("TTS çıktısı alınamadı, metin okunamadı: %s", clean_text)
-            return
-
-        played = False
         try:
-            played = self._play_audio_file(audio_path, stop_signal=signal)
+            if self._xtts_disabled:
+                LOGGER.warning("XTTS daha önce devre dışı bırakıldı, metin okunamadı: %s", clean_text)
+                return
+            success = self._speak_xtts(clean_text, signal)
+        except SpeechEngineUnavailable as exc:
+            self._xtts_disabled = True
+            LOGGER.error("XTTS kullanılamıyor: %s", exc)
+            return
+        except Exception as exc:  # pragma: no cover - runtime guard
+            self._xtts_disabled = True
+            LOGGER.warning("XTTS sentezi sırasında hata oluştu: %s", exc)
+            return
         finally:
             signal.clear()
-            self._cleanup_temp_files()
-        if not played:
-            LOGGER.warning("Ses dosyası oynatılamadı: %s", audio_path)
+
+        if not success:
+            LOGGER.warning("XTTS herhangi bir ses üretmedi: %s", clean_text)
 
     def stop(self) -> None:
         """Request the currently playing speech to stop immediately."""
@@ -397,209 +338,6 @@ class SpeechSynthesizer:
         chunks = (pcm[index : index + chunk_size] for index in range(0, len(pcm), chunk_size))
         return self._play_pcm_stream(chunks, stop_signal=stop_signal, sample_rate=24_000)
 
-    def _synthesize_elevenlabs(self, text: str) -> Optional[Path]:
-        api_key = os.getenv("ELEVENLABS_API_KEY")
-        voice_id = _ELEVENLABS_DEFAULT_VOICE.strip() if _ELEVENLABS_DEFAULT_VOICE else ""
-        if not api_key or not voice_id:
-            raise SpeechEngineUnavailable("ElevenLabs API anahtarı veya ses kimliği tanımlı değil.")
-
-        headers = {
-            "xi-api-key": api_key,
-            "Accept": "audio/mpeg",
-        }
-        payload = {
-            "text": text,
-            "model_id": "eleven_multilingual_v2",
-            "voice_settings": {"stability": 0.45, "similarity_boost": 0.7},
-        }
-        response = requests.post(
-            _ELEVENLABS_URL.format(voice_id=voice_id),
-            headers=headers,
-            json=payload,
-            stream=True,
-            timeout=60,
-        )
-        if response.status_code >= 400:
-            detail = None
-            with contextlib.suppress(Exception):
-                detail = response.json()
-            if detail is None:
-                detail = response.text
-            LOGGER.warning("ElevenLabs hatası: %s", detail)
-            if isinstance(detail, dict):
-                message = str(detail)
-                if "voice_not_found" in message or "quota" in message:
-                    raise SpeechEngineUnavailable("ElevenLabs isteği reddedildi.")
-            return None
-
-        with tempfile.NamedTemporaryFile("wb", delete=False, suffix=".mp3") as handle:
-            for chunk in response.iter_content(chunk_size=4096):
-                if chunk:
-                    handle.write(chunk)
-            temp_path = Path(handle.name)
-        self._pending_cleanup.append(temp_path)
-        return temp_path
-
-    def _cleanup_temp_files(self) -> None:
-        while self._pending_cleanup:
-            path = self._pending_cleanup.pop()
-            with contextlib.suppress(Exception):
-                path.unlink()
-
-    def _coerce_float(self, value: object, default: float) -> float:
-        try:
-            return float(value)  # type: ignore[arg-type]
-        except Exception:  # pragma: no cover - defensive
-            return default
-
-    def _ensure_client(self) -> Client:
-        if Client is None:
-            raise SpeechEngineUnavailable(
-                "gradio_client kütüphanesi eksik. `pip install gradio_client` komutunu çalıştırın."
-            )
-        endpoint = self.tts_endpoint.rstrip("/") or "http://127.0.0.1:7860"
-        if self._client is None or self._client_endpoint != endpoint:
-            self._client = Client(endpoint)
-            self._client_endpoint = endpoint
-        return self._client
-
-    def _synthesize(self, text: str) -> Optional[Path]:
-        try:
-            client = self._ensure_client()
-        except SpeechEngineUnavailable:
-            raise
-        except Exception as exc:  # pragma: no cover - runtime guard
-            LOGGER.warning("TTS istemcisi oluşturulamadı: %s", exc)
-            return None
-        try:
-            result = client.predict(
-                text=text,
-                speed=self.tts_speed,
-                pitch=self.tts_pitch,
-                api_name="/tts_generate",
-            )
-        except Exception as exc:  # pragma: no cover - runtime guard
-            LOGGER.warning("TTS isteği başarısız oldu: %s", exc)
-            return None
-
-        candidates = list(self._iter_result_paths(result))
-        if not candidates:
-            LOGGER.warning("TTS sunucusu geçerli bir ses dosyası döndürmedi: %r", result)
-            return None
-
-        def _pick(ext: str) -> Optional[Path]:
-            for item in candidates:
-                if item.suffix.lower() == ext and item.is_file():
-                    return item
-            return None
-
-        # Gradio döndürdüğü değerlerde WAV ilk sırada gelebilir ancak MP3 genellikle
-        # PCM uyumlu olup doğrudan çalınabilir. Önce MP3 dosyasını tercih ediyoruz.
-        preferred = _pick(".mp3") or _pick(".wav")
-        if preferred is not None:
-            return preferred
-
-        for candidate in candidates:
-            if candidate.is_file():
-                return candidate
-
-        LOGGER.warning("TTS sunucusu okunabilir bir dosya döndürmedi: %r", result)
-        return None
-
-    def _iter_result_paths(self, result: object) -> Iterable[Path]:
-        def _expand(value: object) -> Iterable[Path]:
-            if value is None:
-                return []
-            if isinstance(value, (list, tuple, set)):
-                paths: list[Path] = []
-                for item in value:
-                    paths.extend(_expand(item))
-                return paths
-            if isinstance(value, dict):
-                paths: list[Path] = []
-                for item in value.values():
-                    paths.extend(_expand(item))
-                return paths
-            if isinstance(value, str):
-                token = value.strip()
-                if token.startswith("file="):
-                    token = token[5:]
-                return [Path(token)]
-            return []
-
-        for candidate in _expand(result):
-            yield candidate
-
-    def _play_audio_file(self, path: Path, stop_signal: Optional[threading.Event] = None) -> bool:
-        suffix = path.suffix.lower()
-        if suffix == ".mp3":
-            if AudioSegment is None:
-                LOGGER.warning("MP3 oynatmak için pydub gereklidir. `pip install pydub` komutunu çalıştırın.")
-                return False
-            try:
-                segment = AudioSegment.from_file(path, format="mp3")
-            except Exception as exc:  # pragma: no cover - runtime guard
-                LOGGER.warning("MP3 dosyası okunamadı: %s", exc)
-                return False
-            pcm = segment.set_frame_rate(44100).set_channels(1).set_sample_width(2)
-            raw = pcm.raw_data
-            chunk_size = 4096
-            chunks = (raw[index : index + chunk_size] for index in range(0, len(raw), chunk_size))
-            return self._play_pcm_stream(chunks, stop_signal=stop_signal, sample_rate=pcm.frame_rate)
-
-        return self._play_wav_file(path, stop_signal=stop_signal)
-
-    def _play_wav_file(self, path: Path, stop_signal: Optional[threading.Event] = None) -> bool:
-        if pyaudio is None:
-            LOGGER.warning("PyAudio bulunamadı, WAV çıktısı çalınamadı. `pip install PyAudio` komutunu çalıştırın.")
-            return False
-        if not path.is_file():
-            LOGGER.warning("WAV dosyası bulunamadı: %s", path)
-            return False
-        try:
-            wf = wave.open(str(path), "rb")
-        except Exception as exc:  # pragma: no cover - runtime guard
-            LOGGER.warning("WAV dosyası açılamadı: %s", exc)
-            return False
-        pa = pyaudio.PyAudio()
-        try:
-            stream = pa.open(
-                format=pa.get_format_from_width(wf.getsampwidth()),
-                channels=wf.getnchannels(),
-                rate=wf.getframerate(),
-                output=True,
-                frames_per_buffer=2048,
-            )
-        except Exception as exc:  # pragma: no cover - runtime guard
-            LOGGER.warning("Ses çıkış cihazı açılamadı: %s", exc)
-            with contextlib.suppress(Exception):
-                wf.close()
-            with contextlib.suppress(Exception):
-                pa.terminate()
-            return False
-
-        with self._engine_lock:
-            self._active_player = (pa, stream)
-
-        try:
-            data = wf.readframes(2048)
-            while data:
-                if stop_signal is not None and stop_signal.is_set():
-                    break
-                stream.write(data, exception_on_underflow=False)
-                data = wf.readframes(2048)
-        finally:
-            with contextlib.suppress(Exception):
-                wf.close()
-            with contextlib.suppress(Exception):
-                stream.stop_stream()
-            with contextlib.suppress(Exception):
-                stream.close()
-            with contextlib.suppress(Exception):
-                pa.terminate()
-            with self._engine_lock:
-                self._active_player = None
-        return True
 
     def _play_pcm_stream(
         self,

@@ -217,7 +217,7 @@ class LicenseManager:
 
 
 def ensure_license(storage_dir: Optional[Path] = None, settings_path: Optional[Path] = None) -> LicenseState:
-    """Convenience wrapper used by CLI and voice entry points."""
+    """Convenience wrapper used by the voice entry point."""
 
     settings: Dict[str, Any] = {}
     if settings_path is not None:

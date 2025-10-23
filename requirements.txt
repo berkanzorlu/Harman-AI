@@ -5,15 +5,13 @@ pyautogui>=0.9
 pywinauto>=0.6
 SpeechRecognition>=3.10
 PyAudio>=0.2
-pydub>=0.25
 pycaw>=20230407
 comtypes>=1.1.14
 PyPDF2>=3.0
 pytesseract>=0.3
 pillow>=10.0
-numpy>=1.24
-TTS>=0.21.0
-gradio_client>=0.8.1
+numpy>=1.23,<2
+TTS>=0.22.0
 requests>=2.31
 duckduckgo-search>=5.2
 googletrans==4.0.2

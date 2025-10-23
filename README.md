@@ -6,7 +6,7 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 
 ## Özellikler
 
-- 🎯 **Komut Yöneticisi** – `JarvisAssistant` sınıfı, eklenebilir komutlar ile metin tabanlı etkileşim sağlar.
+- 🎯 **Komut Yöneticisi** – `JarvisAssistant` sınıfı, sesli planlayıcının ürettiği komutları çalıştıran genişletilebilir çekirdektir.
 - 🗂️ **Dosya Yönetimi** – Dosya arama, geri dönüşüm kutusuna taşıma, kalıcı silme ve şablon üretimi (`assistant.automation.files`).
 - 📁 **Akıllı Yol Çözümleme** – "Masaüstü" veya "Belgeler" gibi doğal ifadeleri gerçek kullanıcı klasörlerine dönüştürür.
 - 🪟 **Uygulama Kontrolü** – Windows üzerinde uygulama açma/kapatma (`assistant.automation.apps`).
@@ -22,7 +22,7 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🧾 **Log & Debug Modu** – `debug_ac`, `debug_kapat` ve `debug_durum` komutları ayrıntılı logları açıp kapatır; çıktı hem konsola hem de `C:\harman\logs\assistant.log` (veya `harman_data/logs/assistant.log`) dosyasına yazılır.
 - 🗣️ **Konuşma Hafızası** – Önceki diyalogları ve sonuçlarını hatırlayıp “ne konuşmuştuk” gibi sorulara özet verir, kişisel hitap tercihlerinizi saklar (`assistant.learning.conversation`).
 - ⚡ **OpenRouter Tabanlı Öğrenme** – Bilinmeyen görevlerde Maverick planlayıcısı yeni komut dizileri veya PowerShell talimatları üretip kalıcı hafızaya ekler.
-- 🔊 **Sesli Etkileşim Arayüzleri** – Coqui XTTS v2 tabanlı çok dilli konuşma sentezi, isteğe bağlı Gradio `/tts_generate` yedeği, barge-in destekli `audio.tts_player` + `audio.mic_vad_monitor` bileşenleri ve duygusal ton seçimi (`assistant.speech`, `assistant.controller`).
+- 🔊 **Sesli Etkileşim Arayüzleri** – Coqui XTTS v2 tabanlı çok dilli konuşma sentezi, barge-in destekli `audio.tts_player` + `audio.mic_vad_monitor` bileşenleri ve duygusal ton seçimi (`assistant.speech`, `assistant.controller`).
 - 🪟 **Durum Pop-up'ı** – Sesli oturumlar boyunca ekranın sağ üstünde "Harman sizi dinliyor", "Düşünüyor…", "İşlem uygulanıyor…" gibi gerçek zamanlı durum kartları gösterir (`assistant/ui/status_popup.py`, `assistant/voice.py`).
 - 🖥️ **Masaüstü Kontrol Paneli** – CustomTkinter tabanlı yeni arayüz; koyu temalı neon vurgular, durum widget'ları ve tüm özelliklerin tek panelden yönetimi (`assistant/ui/desktop_app.py`).
 - 🧰 **Ses Modunda Oto-Gelişim Motoru** – Sesli oturumlar sırasında kaynak kodu tarayıp başarısız komutlardan ders çıkarır, gerekirse yeni yardımcı modüller üretir ve sürüm numarasını günceller (`assistant/self_improvement_engine.py`).
@@ -32,7 +32,6 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🔁 **Başarısız Komutlarda Geri Bildirim** – Harman görevi tamamlayamadığında nedenini bildirir, izin alırsa araştırıp yeniden dener ve öğrendiğini kaydeder (`assistant.voice`).
 - 🤖 **OpenRouter Planlayıcısı** – Doğal dil komutlarını komut setine dönüştürmek için Llama 4 Maverick entegrasyonu (`assistant.ai`).
 - 🖼️ **OCR** ve 📄 **PDF** gibi isteğe bağlı eklentiler (`assistant.plugins`).
-- 💡 **CLI Deneyimi** – Terminal üzerinden tek komut veya etkileşimli kullanım (`python -m assistant.cli`).
 
 ### Otomatik Öz-Gelişim ve Raporlar
 
@@ -86,7 +85,7 @@ pip install -r requirements.txt
 ```
 
 > **Kolay yol:** Aynı adımları otomatikleştirmek için `windows_setup.bat` dosyasını çalıştırabilirsiniz. Betik Python'u kontrol eder,
-> sanal ortamı oluşturur/etkinleştirir, `requirements.txt`'i kurar ve ardından CLI, sesli asistan veya CustomTkinter masaüstü arayüzü
+> sanal ortamı oluşturur/etkinleştirir, `requirements.txt`'i kurar ve ardından sesli asistan veya CustomTkinter masaüstü arayüzü
 > modlarından birini seçmenizi ister.
 
 #### macOS / Linux (Bash)
@@ -101,55 +100,37 @@ Tüm çekirdek ve isteğe bağlı modüller için gereken üçüncü parti küt�
 
 ## Kullanım
 
-### Tek seferlik komut
+### Sesli asistan
 
 ```bash
-python -m assistant.cli yardim
+python -m assistant.voice
 ```
 
-### Etkileşimli mod
+Sesli oturum başladığında Harman lisans anahtarınızı sorar veya 30 günlük deneme sürümünü etkinleştirmenize izin verir. Ardından "Harman" varsayılan uyandırma kelimesiyle sizi dinlemeye hazır hale gelir (farklı bir hitap tercih ediyorsanız bunu sesli olarak belirtebilirsiniz).
 
-```bash
-python -m assistant.cli --interactive
-```
+Örnek sesli komutlar:
 
-Örnek komutlar:
-
-- `yardim`
-- `baglam`
-- `uygulama_ac "notepad.exe"`
-- `uygulama_kapat notepad.exe`
-- `dosya_ara rapor C:\\Users\\Public`
-- `dosya_sil C:\\Users\\Public\\rapor.xlsx`
-- `dosya_olustur C:\\projeler\\notlar.txt "Harman'dan merhaba"`
-- `html_bakim C:\\projeler\\bakim-sayfasi`
-- `excel_yaz calisma.xlsx Sheet1 A1 "Merhaba Dünya"`
-- `medya durdur`
-- `ses_ayarla 25`
-- `ses_artir 10`
-- `ses_durum`
-- `sistem_yeniden_baslat 15`
-- `powershell "Get-Process"`
-- `fare_hareket 500 300 0.5`
-- `fare_tikla left 2`
-- `klavye_tus ctrl c`
-- `spotify_oynat "Sezen Aksu - Gülümse"`
-- `spotify_necalıyor`
-- `tasarim_logo "Harman için modern kırmızı beyaz bir logo"`
-- `web_resmi "Türkiye Jokey Kulübü resmi sitesi"`
-- `youtube_oynat "Ankara at yarışı"`
-- `ekran_oku`
-- `ekran_cevir en`
-- `ekran_son`
-- `self_guncelle "fare iyilestirme" "def apply(assistant): ..."`
+- "Harman not defterini aç"
+- "Harman Epic Games'i kapat"
+- "Harman masaüstüne yeni bir Excel oluştur"
+- "Harman bu klasörü Geri Dönüşüm Kutusu'na taşı"
+- "Harman Google'da yapay zeka haberlerini ara"
+- "Harman YouTube'da Lo-fi müzik videolarını bul"
+- "Harman sesi yüzde yirmiye düşür"
+- "Harman bilgisayarı 15 dakika sonra yeniden başlat"
+- "Harman ekranımdaki İngilizce metni Türkçe'ye çevir"
+- "Harman bu ekrandaki satın al butonuna tıkla"
+- "Harman Spotify'da sonraki şarkıya geç"
+- "Harman logo tasarlayıp kaydeder misin?"
+- "Harman kendini güncelle ve fare kontrolünü geliştir"
 
 `medya` komutu aşağıdaki eylemleri kabul eder: `oynat`, `durdur`, `duraklat`, `sonraki`, `onceki`, `sesi_artir`, `sesi_azalt`, `sessiz`.
 
-Dosya veya klasör oluştururken `Masaüstü`, `Belgeler`, `desktop`, `%USERPROFILE%` gibi doğal ifadeler gerçek kullanıcı profiliniz altında çözümlenir; örneğin `dosya_olustur Masaüstü\notlar.txt` komutu Windows masaüstünüzde bir dosya oluşturur.
+Dosya veya klasör oluştururken "Masaüstü", "Belgeler", `%USERPROFILE%` gibi doğal ifadeler gerçek kullanıcı profiliniz altında çözümlenir; örneğin "Harman masaüstüne notlar adlı bir klasör aç" dediğinizde dosya gerçek masaüstünüze kaydedilir.
 
 Spotify komutlarının etkin olması için masaüstü uygulamasının açık olması, kısayolların devre dışı bırakılmamış olması ve `pyautogui` ile `pywinauto` kütüphanelerinin yüklü bulunması gerekir.
 
-Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden gelir. Yeni bir yetenek eklemek için `Command` nesnesi oluşturup `JarvisAssistant.register` ile kaydedebilirsiniz.
+Komutlar `assistant/core/assistant.py` dosyasındaki kayıtlı işlevlerden gelir. Yeni bir yetenek eklemek için `Command` nesnesi oluşturup `JarvisAssistant.register` ile kaydedebilir ve sesli planlayıcıya yeni davranışlar tanıtabilirsiniz.
 
 ### Grafik arayüz (CustomTkinter)
 
@@ -173,13 +154,13 @@ build_exe.bat
 Başarılı derlemenin ardından çıktılar `dist\` klasörüne yerleştirilir. İsteğe bağlı olarak PyInstaller çıktısını ayrı bir kurulum
 betiği veya MSI paketine dönüştürebilirsiniz.
 
-Çalışma sırasında yapılan değişiklikler otomatik olarak `C:/harman/config.json` dosyasına yazılır. Windows dışında çalıştırıldığında aynı yapı depo kökündeki `harman_data/config.json` altına kaydedilir. Panel kapandıktan sonra da bu ayarlar sesli/CLI modlarında paylaşılır.
+Çalışma sırasında yapılan değişiklikler otomatik olarak `C:/harman/config.json` dosyasına yazılır. Windows dışında çalıştırıldığında aynı yapı depo kökündeki `harman_data/config.json` altına kaydedilir. Panel kapandıktan sonra da bu ayarlar sesli modla paylaşılır.
 
 Arayüz; sistem kaynak göstergeleri, premium lisans yönetimi, PowerShell konsolu, logo tasarım önizlemesi, öğrenme raporları, tema/seçenek ayarları ve son web aramalarını tek ekranda toplar.
 
 ### Lisans doğrulaması ve deneme sürümü
 
-İlk kez CLI veya sesli modu çalıştırdığınızda Harman sizden bir lisans anahtarı ister. Geçerli bir anahtar girildiğinde arka uçtaki FastAPI servisine (`license.server_url`) istek gönderilir, doğrulama başarılı olursa ayrıntılar `C:/harman/license.json` dosyasına kaydedilir ve tekrar sorulmaz.
+İlk kez sesli modu çalıştırdığınızda Harman sizden bir lisans anahtarı ister. Geçerli bir anahtar girildiğinde arka uçtaki FastAPI servisine (`license.server_url`) istek gönderilir, doğrulama başarılı olursa ayrıntılar `C:/harman/license.json` dosyasına kaydedilir ve tekrar sorulmaz.
 
 Anahtarınız yoksa Enter tuşuna basarak **30 günlük deneme sürümü** başlatabilirsiniz. Deneme süresi dolduğunda aynı istem yeniden görüntülenir; bu noktada yeni bir lisans girmeniz veya sunucu yöneticinizle iletişime geçmeniz gerekir. Dilerseniz `HARMAN_LICENSE_KEY` ve `HARMAN_LICENSE_URL` ortam değişkenlerini tanımlayarak istemi otomatik geçebilirsiniz.
 
@@ -195,18 +176,13 @@ PostgreSQL gibi farklı bir veritabanı kullanacaksanız `.env` dosyasında `DAT
 
 1. İlk çalıştırmada Coqui `TTS` kütüphanesi XTTS v2 modelini indireceği için internet bağlantısı gerektiğini unutmayın. GPU mevcutsa otomatik olarak CUDA kullanılır, aksi halde CPU üzerinde çalışır.
 
-2. (Opsiyonel) Yerel veya uzak bir Gradio TTS sunucusunu `/tts_generate` uç noktası ile hazır bulundurabilirsiniz. XTTS başarısız olursa Harman otomatik olarak bu uç noktayı dener; ElevenLabs API anahtarınız varsa `ELEVENLABS_API_KEY` ortam değişkenini ve `ELEVENLABS_VOICE_ID` değerini (varsayılan: Buse) tanımlayarak ikinci bir yedek elde edebilirsiniz.
-
-3. Ortam değişkenlerini yapılandırın (varsayılanlar kullanılacaksa bu adım opsiyoneldir):
+2. `OPENROUTER_API_KEY` ortam değişkeninizi tanımlayın (betik varsayılan bir anahtar yazsa da kendi OpenRouter anahtarınızı kullanmanız önerilir):
 
    ```powershell
-   setx TTS_ENDPOINT_URL "http://127.0.0.1:7860/"
-   setx TTS_SPEED "1.0"
-   setx TTS_PITCH "1.0"
-   setx OPENROUTER_API_KEY "sk-your-openrouter-key"
+   setx OPENROUTER_API_KEY "sk-or-v1-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
    ```
 
-   > PowerShell yerine Komut İstemi kullanıyorsanız `set TTS_ENDPOINT_URL=...` sözdizimini tercih edin. macOS/Linux tarafında `export TTS_ENDPOINT_URL=...` şeklinde ayarlayabilirsiniz.
+   > PowerShell yerine Komut İstemi kullanıyorsanız `set OPENROUTER_API_KEY=...` sözdizimini tercih edin. macOS/Linux tarafında `export OPENROUTER_API_KEY=...` şeklinde ayarlayabilirsiniz.
 > Spotify masaüstü kontrolü API gerektirmez; uygulamanın açık olması ve kısayolların çalışması yeterlidir.
 
 4. Mikrofon ve hoparlörünüzün erişilebilir olduğundan emin olun.
@@ -229,7 +205,7 @@ Kendi kendine gelişim için `self_guncelle` komutunu kullanarak küçük Python
 
 Bir görev gerçekten başarısız olursa Harman size "tekrar denememi ister misin?" diye sorar; onayınızla birlikte yeni yollar araştırır, başarılı olursa sonucu kaydeder ve bir dahaki sefere aynı görevi beklemeden gerçekleştirir.
 
-> **Sesli çıktı notu:** Harman öncelikle Coqui XTTS v2 modelini (`TTS` + `numpy` + `sounddevice`) kullanarak konuşma üretir. XTTS geçici olarak başarısız olursa sırayla ElevenLabs ( `ELEVENLABS_API_KEY` + varsayılan "Buse" sesi ) ve `/tts_generate` uç noktasına sahip Gradio sunucusu devreye girer. Sağlıklı barge-in davranışı için `PyAudio`, `sounddevice` ve `webrtcvad` kütüphanelerinin kurulu, mikrofon/hoparlör aygıtlarınızın da Windows tarafından görülebilir olması gerekir.
+> **Sesli çıktı notu:** Harman Coqui XTTS v2 modelini (`TTS` + `numpy` + `sounddevice`) kullanarak konuşma üretir. Sağlıklı barge-in davranışı için `PyAudio`, `sounddevice` ve `webrtcvad` kütüphanelerinin kurulu, mikrofon/hoparlör aygıtlarınızın da Windows tarafından görülebilir olması gerekir.
 
 > **Durum kartı:** Sesli mod etkinleştiğinde `assistant/ui/status_popup.py` ekranın sağ üstünde küçük bir pencere açarak Harman'ın o anki durumunu ("Harman sizi dinliyor", "Düşünüyor…", "Araştırıyor…", "İşlem uygulanıyor…", "Cevabınızı bekliyorum…" vb.) gösterir. Tkinter çalışma zamanı devre dışıysa pop-up otomatik olarak kapatılır ve sesli deneyim devam eder.
 
@@ -241,7 +217,6 @@ Bir görev gerçekten başarısız olursa Harman size "tekrar denememi ister mis
 - `audio/`: Barge-in destekli TTS oynatımı ve mikrofon VAD monitörü yardımcıları.
 - `assistant/ai`: OpenRouter tabanlı planlayıcı bileşenleri.
 - `assistant/plugins`: PDF ve OCR gibi isteğe bağlı modüller.
-- `assistant/cli.py`: Terminal tabanlı deneyim.
 - `assistant/voice.py`: Sesle tetiklenen deneyim için giriş noktası.
 
 Daha kapsamlı mimari için `docs/architecture.md` dosyasına bakabilirsiniz.

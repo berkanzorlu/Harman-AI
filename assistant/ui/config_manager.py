@@ -55,11 +55,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "settings": {
         "theme": "Dark",
         "accent": "Neon",
-        "voice_speed": 1.0,
-        "voice_pitch": 1.0,
         "voice_tone": "Tanja Adelina",
         "openrouter_api_key": "",
-        "tts_endpoint": "http://127.0.0.1:7860/",
     },
     "web_tools": {
         "recent_searches": [],

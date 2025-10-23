@@ -51,35 +51,18 @@ if not defined HARMAN_HOME (
 )
 
 REM Varsayilan TTS ve API ayarlari - ortam degiskeninizde yoksa atanin
-if not defined TTS_ENDPOINT_URL (
-    set "TTS_ENDPOINT_URL=http://127.0.0.1:7860/"
-)
-if not defined TTS_SPEED (
-    set "TTS_SPEED=1.0"
-)
-if not defined TTS_PITCH (
-    set "TTS_PITCH=1.0"
-)
 if not defined OPENROUTER_API_KEY (
-    set "OPENROUTER_API_KEY=sk-your-openrouter-key"
+    set "OPENROUTER_API_KEY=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"
 )
 echo.
 echo Harman AI hazir! Lutfen calistirmak istediginiz modu secin:
-echo    [1] Komut satiri (CLI)
-echo    [2] Sesli asistan (VOICE)
-echo    [3] Masaustu arayuzu (UI)
+echo    [1] Sesli asistan (VOICE)
+echo    [2] Masaustu arayuzu (UI)
 echo.
-choice /C 123 /N /M "Seciminiz: "
-if errorlevel 3 goto RUN_UI
-if errorlevel 2 goto RUN_VOICE
-if errorlevel 1 goto RUN_CLI
+choice /C 12 /N /M "Seciminiz: "
+if errorlevel 2 goto RUN_UI
+if errorlevel 1 goto RUN_VOICE
 
-goto END
-
-:RUN_CLI
-echo.
-echo [BILGI] CLI modu baslatiliyor...
-python -m assistant.cli --interactive
 goto END
 
 :RUN_VOICE
