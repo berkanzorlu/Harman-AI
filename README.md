@@ -96,9 +96,9 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Tüm çekirdek ve isteğe bağlı modüller için gereken üçüncü parti kütüphaneler `requirements.txt` dosyasında listelenmiştir. `faster-whisper`, `sounddevice` ve `pytesseract` gibi paketlerin harici bağımlılıkları (mikrofon sürücüleri, Tesseract OCR kurulumları vb.) gerekebilir; Windows ortamınız için ilgili yükleyicileri ayrıca kurduğunuzdan emin olun.
+Tüm çekirdek ve isteğe bağlı modüller için gereken üçüncü parti kütüphaneler `requirements.txt` dosyasında listelenmiştir. `openai-whisper`, `sounddevice` ve `pytesseract` gibi paketlerin harici bağımlılıkları (mikrofon sürücüleri, Tesseract OCR kurulumları vb.) gerekebilir; Windows ortamınız için ilgili yükleyicileri ayrıca kurduğunuzdan emin olun.
 
-**Whisper Small (quantized) notu:** Ses tanıma `modules/speech_to_text.py` üzerinden varsayılan olarak `small-int8` modelini kullanır. CUDA destekli bir ekran kartınız varsa model GPU üzerinde `int8_float16` hesaplama moduyla başlatılmaya çalışılır; sürücü veya kütüphane uyumsuzluklarında otomatik olarak CPU moduna düşer. Farklı bir model denemek isterseniz `WHISPER_MODEL_ID` ortam değişkenini (örneğin `small`, `medium` vb.) ayarlayabilirsiniz.
+**Whisper Tiny notu:** Ses tanıma `modules/speech_to_text.py` üzerinden varsayılan olarak OpenAI Whisper'ın `tiny` modelini kullanır. Uygun bir CUDA kurulumu algılanırsa model GPU üzerinde `fp16` modunda çalıştırılır, aksi halde otomatik olarak CPU üzerinde `fp32` yürütülür. Farklı bir model denemek isterseniz `WHISPER_MODEL_ID` veya `OPENAI_WHISPER_MODEL` ortam değişkenini (örneğin `base`, `small` vb.) ayarlayabilirsiniz.
 
 ### FFmpeg araçları ve `ffmpeg-python`
 

@@ -14,8 +14,6 @@ numpy==1.22.0
 TTS==0.22.0
 torch==2.1.0
 transformers==4.36.2
-faster-whisper==0.10.0
-ctranslate2>=3.24.0
 openai-whisper>=20231117
 ffmpeg-python>=0.2.0  # ffmpeg-python wrapper drives media conversion helpers
 requests>=2.31

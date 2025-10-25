@@ -418,7 +418,7 @@ class SpeechSynthesizer:
 
 @dataclass
 class SpeechRecognizer:
-    """Wrapper around the faster-whisper streaming recogniser."""
+    """Wrapper around the Whisper streaming recogniser."""
 
     silence_threshold: float = STT_DEFAULT_SILENCE_THRESHOLD
     silence_duration: float = STT_DEFAULT_SILENCE_DURATION
@@ -428,7 +428,7 @@ class SpeechRecognizer:
     def listen(self, timeout: Optional[int] = None) -> str:
         if transcribe_audio is None:
             raise SpeechEngineUnavailable(
-                "Whisper tabanlı konuşma tanıma modülü bulunamadı. `pip install faster-whisper sounddevice numpy` komutunu çalıştırın."
+                "Whisper tabanlı konuşma tanıma modülü bulunamadı. `pip install openai-whisper sounddevice numpy` komutunu çalıştırın."
             )
 
         max_duration: Optional[float]

@@ -1,4 +1,4 @@
-"""Streaming speech-to-text utilities powered by faster-whisper."""
+"""Streaming speech-to-text utilities powered by OpenAI Whisper."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import os
 import queue
 import threading
 import time
-from typing import Iterable, Optional
+from typing import Optional, Tuple
 
 try:  # pragma: no cover - optional dependency
     import numpy as np
@@ -20,17 +20,16 @@ except ImportError:  # pragma: no cover - optional dependency
     sd = None  # type: ignore
 
 try:  # pragma: no cover - optional dependency
-    from faster_whisper import WhisperModel
+    import whisper as openai_whisper
     _WHISPER_IMPORT_ERROR: Optional[BaseException] = None
 except Exception as exc:  # pragma: no cover - optional dependency
-    WhisperModel = None  # type: ignore
+    openai_whisper = None  # type: ignore
     _WHISPER_IMPORT_ERROR = exc
 
 try:  # pragma: no cover - optional dependency
-    import whisper as openai_whisper
+    import torch
 except Exception:  # pragma: no cover - optional dependency
-    openai_whisper = None  # type: ignore
-
+    torch = None  # type: ignore
 
 LOGGER = logging.getLogger(__name__)
 
@@ -39,70 +38,70 @@ CHANNELS = 1
 DEFAULT_SILENCE_THRESHOLD = 0.01
 DEFAULT_SILENCE_DURATION = 1.5
 DEFAULT_MODEL_ENV = "WHISPER_MODEL_ID"
-DEFAULT_MODEL_CPU = "small-int8"
-DEFAULT_MODEL_GPU = "small-int8"
+DEFAULT_MODEL_ID = "tiny"
 
 _MODEL_LOCK = threading.Lock()
-_WHISPER_MODEL: Optional[WhisperModel] = None  # type: ignore[name-defined]
+_WHISPER_MODEL: Optional[Tuple[str, str, object]] = None
 
 
 class SpeechToTextError(RuntimeError):
     """Raised when the streaming recogniser cannot operate."""
 
 
-def _load_whisper_model() -> WhisperModel:
+def _resolve_model_id() -> str:
+    """Return the configured Whisper model identifier."""
+
+    env_model = os.environ.get(DEFAULT_MODEL_ENV, "").strip()
+    if not env_model:
+        env_model = os.environ.get("OPENAI_WHISPER_MODEL", "").strip()
+    return env_model or DEFAULT_MODEL_ID
+
+
+def _load_whisper_model() -> Tuple[str, str, object]:
     """Load (or reuse) the Whisper model with sensible fallbacks."""
 
-    if WhisperModel is None:  # pragma: no cover - optional dependency
+    if openai_whisper is None:  # pragma: no cover - optional dependency
         detail = ""
         if '_WHISPER_IMPORT_ERROR' in globals() and _WHISPER_IMPORT_ERROR is not None:
             detail = f" ({_WHISPER_IMPORT_ERROR})"
         raise SpeechToTextError(
-            "faster-whisper kütüphanesi eksik veya yüklenemedi. `pip install faster-whisper` komutunu "
-            f"çalıştırın ve CTranslate2/ffmpeg bağımlılıklarını doğrulayın.{detail}"
+            "openai-whisper kütüphanesi eksik veya yüklenemedi. `pip install openai-whisper` komutunu çalıştırın"
+            f" ve ffmpeg kurulumunu doğrulayın.{detail}"
         )
 
-    try:  # pragma: no cover - optional dependency
-        import torch
-    except ImportError:  # pragma: no cover - optional dependency
-        torch = None  # type: ignore
-
-    preferred_id = os.environ.get(DEFAULT_MODEL_ENV, "").strip()
-    if not preferred_id:
-        preferred_id = DEFAULT_MODEL_GPU if torch is not None and torch.cuda.is_available() else DEFAULT_MODEL_CPU
-
+    model_id = _resolve_model_id()
     device = "cuda" if torch is not None and torch.cuda.is_available() else "cpu"
-    if device == "cuda":
-        compute_type = "int8_float16" if "int8" in preferred_id else "float16"
-    else:
-        compute_type = "int8"
 
     global _WHISPER_MODEL
     with _MODEL_LOCK:
         if _WHISPER_MODEL is not None:
-            return _WHISPER_MODEL
+            cached_model_id, cached_device, cached_model = _WHISPER_MODEL
+            if cached_model_id == model_id and cached_device == device:
+                return _WHISPER_MODEL
 
-        def _instantiate(model_id: str, *, device_name: str, compute: str) -> WhisperModel:
-            LOGGER.info("🔎 Yükleniyor: Whisper modeli %s (%s, %s)", model_id, device_name, compute)
-            try:
-                return WhisperModel(model_id, device=device_name, compute_type=compute)
-            except Exception as exc:  # pragma: no cover - runtime guard
-                raise SpeechToTextError(
-                    "Whisper modeli yüklenemedi: %s. Lütfen faster-whisper, ffmpeg-python ve numpy kurulumlarını "
-                    "kontrol edin." % exc
-                ) from exc
+        LOGGER.info("🔎 Yükleniyor: Whisper modeli %s (%s)", model_id, device.upper())
 
         try:
-            _WHISPER_MODEL = _instantiate(preferred_id, device_name=device, compute=compute_type)
-        except SpeechToTextError:
-            if device == "cuda":  # GPU kurulumu başarısızsa CPU'ya düş
+            model = openai_whisper.load_model(model_id, device=device)
+        except Exception as exc:
+            if device == "cuda":
                 LOGGER.warning(
-                    "Whisper modeli GPU'da başlatılamadı, CPU moduna geçiliyor. CUDA sürücülerinizi kontrol edin."
+                    "Whisper modeli GPU üzerinde başlatılamadı (%s). CPU moduna geçiliyor.",
+                    exc,
                 )
-                _WHISPER_MODEL = _instantiate(DEFAULT_MODEL_CPU, device_name="cpu", compute="int8")
+                device = "cpu"
+                try:
+                    model = openai_whisper.load_model(model_id, device=device)
+                except Exception as cpu_exc:  # pragma: no cover - runtime guard
+                    raise SpeechToTextError(
+                        "Whisper modeli yüklenemedi: %s. openai-whisper ve ffmpeg kurulumunu kontrol edin." % cpu_exc
+                    ) from cpu_exc
             else:
-                raise
+                raise SpeechToTextError(
+                    "Whisper modeli yüklenemedi: %s. openai-whisper ve ffmpeg kurulumunu kontrol edin." % exc
+                ) from exc
 
+        _WHISPER_MODEL = (model_id, device, model)
         return _WHISPER_MODEL
 
 
@@ -221,78 +220,19 @@ def transcribe_audio(
         return ""
 
     LOGGER.info("🧠 Ses metne dönüştürülüyor...")
-    try:
-        model = _load_whisper_model()
-    except SpeechToTextError as primary_error:
-        LOGGER.warning("Whisper modeli yüklenemedi, açık kaynak yedeğine düşülüyor: %s", primary_error)
-        fallback = _transcribe_with_openai_whisper(audio, language=language)
-        if fallback is not None:
-            return fallback
-        raise
+    model_id, device, model = _load_whisper_model()
+
+    fp16 = device == "cuda"
 
     try:
-        transcript = _transcribe_with_faster_whisper(model, audio, language=language)
-    except SpeechToTextError as primary_error:
-        LOGGER.warning("Whisper transkripsiyonu başarısız oldu, yedek modele geçiliyor: %s", primary_error)
-        fallback = _transcribe_with_openai_whisper(audio, language=language)
-        if fallback is not None:
-            return fallback
-        raise
-
-    return transcript
-
-
-def _transcribe_with_faster_whisper(model: WhisperModel, audio: "np.ndarray", *, language: str) -> str:
-    segments: Iterable[object]
-    try:
-        segments, _ = model.transcribe(  # type: ignore[assignment]
-            audio,
-            language=language,
-            vad_filter=False,
-            beam_size=5,
-            temperature=0.0,
-        )
+        result = model.transcribe(audio, language=language, fp16=fp16)
     except Exception as exc:  # pragma: no cover - runtime guard
         raise SpeechToTextError(
-            "Whisper transkripsiyonu başarısız: %s. Gerekirse WHISPER_MODEL_ID ortam değişkeni ile farklı bir "
-            "model seçmeyi deneyin." % exc
+            "Whisper transkripsiyonu başarısız: %s. Model kimliği: %s" % (exc, model_id)
         ) from exc
 
-    texts: list[str] = []
-    for segment in segments:
-        text = getattr(segment, "text", None)
-        if not text:
-            continue
-        texts.append(str(text).strip())
-
-    transcript = " ".join(texts).strip()
-    LOGGER.info("🗣️ Algılanan konuşma: %s", transcript)
-    return transcript
-
-
-def _transcribe_with_openai_whisper(audio: "np.ndarray", *, language: str) -> Optional[str]:
-    if openai_whisper is None:
-        LOGGER.error(
-            "Whisper yedek modeli bulunamadı. `pip install openai-whisper` komutunu çalıştırarak yükleyebilirsiniz."
-        )
-        return None
-
-    try:
-        model_id = os.environ.get("OPENAI_WHISPER_MODEL", "small")
-        LOGGER.info("🔄 Yedek Whisper modeli yükleniyor: %s (CPU)", model_id)
-        model = openai_whisper.load_model(model_id)
-    except Exception as exc:
-        LOGGER.error("Yedek Whisper modeli yüklenemedi: %s", exc)
-        return None
-
-    try:
-        result = model.transcribe(audio, language=language)
-    except Exception as exc:
-        LOGGER.error("Yedek Whisper transkripsiyonu başarısız: %s", exc)
-        return None
-
-    text = result.get("text", "").strip()
-    LOGGER.info("🗣️ (Yedek) Algılanan konuşma: %s", text)
+    text = str(result.get("text", "")).strip()
+    LOGGER.info("🗣️ Algılanan konuşma: %s", text)
     return text
 
 
@@ -301,4 +241,3 @@ __all__ = [
     "listen_until_silence",
     "transcribe_audio",
 ]
-
