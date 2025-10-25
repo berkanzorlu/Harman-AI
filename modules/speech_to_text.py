@@ -66,6 +66,7 @@ _SPEECH_START_WINDOW_SEC = 0.25
 
 _MODEL_LOCK = threading.Lock()
 _WHISPER_MODEL: Optional[Tuple[str, str, object]] = None
+_WHISPER_CPU_WARNED = False
 
 class SpeechToTextError(RuntimeError):
     """Raised when the streaming recogniser cannot operate."""
@@ -96,32 +97,41 @@ def _load_whisper_model() -> Tuple[str, str, object]:
         raise SpeechToTextError(
             "PyTorch kütüphanesi eksik. CUDA destekli bir PyTorch sürümü yükleyin (ör. torch==2.1.0+cu118)."
         )
-    if not torch.cuda.is_available():
-        raise SpeechToTextError(
-            "Whisper modeli yalnızca CUDA destekli GPU ile çalışacak şekilde yapılandırıldı. NVIDIA sürücülerini ve"
-            " CUDA kurulumunu doğrulayın."
-        )
+
+    preferred_device = "cuda" if torch.cuda.is_available() else "cpu"
 
     model_id = _resolve_model_id()
-    device = "cuda"
 
-    global _WHISPER_MODEL
+    global _WHISPER_MODEL, _WHISPER_CPU_WARNED
     with _MODEL_LOCK:
         if _WHISPER_MODEL is not None:
             cached_model_id, cached_device, cached_model = _WHISPER_MODEL
-            if cached_model_id == model_id and cached_device == device:
+            if cached_model_id == model_id and cached_device == preferred_device:
                 return _WHISPER_MODEL
 
-        LOGGER.info("🔎 Yükleniyor: Whisper modeli %s (CUDA)", model_id)
+        attempt_device = preferred_device
+        while True:
+            LOGGER.info("🔎 Yükleniyor: Whisper modeli %s (%s)", model_id, attempt_device.upper())
+            try:
+                model = openai_whisper.load_model(model_id, device=attempt_device)
+            except Exception as exc:
+                if attempt_device == "cuda":
+                    LOGGER.warning(
+                        "Whisper modeli GPU üzerinde başlatılamadı (%s). CUDA kullanılabilir değil, CPU ile devam ediliyor.",
+                        exc,
+                    )
+                    attempt_device = "cpu"
+                    continue
+                raise SpeechToTextError(
+                    "Whisper modeli CPU üzerinde başlatılamadı: %s. PyTorch/OpenAI Whisper kurulumunu doğrulayın." % exc
+                ) from exc
+            break
 
-        try:
-            model = openai_whisper.load_model(model_id, device=device)
-        except Exception as exc:
-            raise SpeechToTextError(
-                "Whisper modeli GPU üzerinde başlatılamadı: %s. CUDA kurulumunu ve openai-whisper paketini kontrol edin." % exc
-            ) from exc
+        if attempt_device == "cpu" and not _WHISPER_CPU_WARNED:
+            LOGGER.warning("CUDA kullanılabilir değil, Whisper CPU üzerinde devam ediyor.")
+            _WHISPER_CPU_WARNED = True
 
-        _WHISPER_MODEL = (model_id, device, model)
+        _WHISPER_MODEL = (model_id, attempt_device, model)
         return _WHISPER_MODEL
 
 

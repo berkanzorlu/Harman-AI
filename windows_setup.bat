@@ -49,6 +49,13 @@ if exist "%FFMPEG_ROOT%\bin\ffmpeg.exe" (
 echo [BILGI] pip guncelleniyor...
 python -m pip install --upgrade pip >nul
 
+echo [BILGI] CUDA 11.8 uyumlu PyTorch kuruluyor...
+pip install torch==2.1.0+cu118 --index-url https://download.pytorch.org/whl/cu118
+if errorlevel 1 (
+    echo [HATA] PyTorch kurulumu basarisiz oldu. Lütfen CUDA 11.8 destekli surumu manuel olarak yukleyin.
+    exit /b 1
+)
+
 echo [BILGI] Bagimliliklar yukleniyor...
 pip install -r requirements.txt
 if errorlevel 1 (

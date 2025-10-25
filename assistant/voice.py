@@ -26,6 +26,20 @@ from assistant.speech.speech import (
     set_voice_mode_active,
 )
 from assistant.self_improvement_engine import SelfImprovementEngine
+
+
+def _print_gpu_status() -> None:
+    """Print CUDA availability information for diagnostics."""
+
+    try:
+        import torch  # type: ignore
+    except Exception as exc:  # pragma: no cover - runtime guard
+        print(f"⚠️ GPU durumu belirlenemedi: PyTorch yüklenemedi ({exc})")
+        return
+
+    available = torch.cuda.is_available()
+    device = "cuda" if available else "cpu"
+    print(f"✅ GPU kullanılabilir: {available} | Cihaz: {torch.device(device)}")
 from assistant.ui.status_popup import StatusPopup, StatusPopupUnavailable
 
 DEFAULT_WAKE_WORD = "harman"
@@ -343,6 +357,7 @@ def _attempt_learning(
 def run_voice_assistant() -> int:
     ensure_license()
     set_voice_mode_active(True)
+    _print_gpu_status()
     print("✅ Sesli Asistan Başarıyla Başlatıldı")
     engine: SelfImprovementEngine | None = None
     try:

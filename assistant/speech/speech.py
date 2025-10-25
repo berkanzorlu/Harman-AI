@@ -91,6 +91,7 @@ DEFAULT_VOICE_TONE = "Tanja Adelina"
 _XTTS_LOCK = threading.Lock()
 _XTTS_MODEL: Optional[object] = None
 _XTTS_DEVICE: Optional[str] = None
+_XTTS_CPU_WARNED = False
 _SPEAKER_LOOKUP = {voice.lower(): voice for voice in XTTS_SPEAKERS}
 
 
@@ -168,28 +169,49 @@ def _ensure_xtts_model() -> object:
     if sd is None:
         raise SpeechEngineUnavailable("sounddevice kütüphanesi eksik. `pip install sounddevice` komutunu çalıştırın.")
     if torch is None:
-        raise SpeechEngineUnavailable("PyTorch kütüphanesi eksik. `pip install torch==2.1.0` komutunu çalıştırın.")
+        raise SpeechEngineUnavailable("PyTorch kütüphanesi eksik. `pip install torch==2.1.0+cu118` komutunu çalıştırın.")
 
-    if not torch.cuda.is_available():
-        raise SpeechEngineUnavailable(
-            "XTTS modeli yalnızca CUDA destekli GPU üzerinde çalışabilir. NVIDIA sürücülerini ve CUDA kurulumu" \
-            "nu doğrulayın."
-        )
+    preferred_device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    global _XTTS_MODEL, _XTTS_DEVICE
+    global _XTTS_MODEL, _XTTS_DEVICE, _XTTS_CPU_WARNED
     with _XTTS_LOCK:
         if _XTTS_MODEL is None:
             _patch_transformers_beam_search()
             model = CoquiTTS(model_name="tts_models/multilingual/multi-dataset/xtts_v2")
-            try:
-                model.to("cuda")
-            except Exception as exc:
-                raise SpeechEngineUnavailable(
-                    f"XTTS modeli GPU'ya taşınamadı: {exc}. CUDA kurulumunu ve sürücülerinizi kontrol edin."
-                ) from exc
-            LOGGER.info("XTTS modeli GPU üzerinde başlatıldı.")
-            _XTTS_DEVICE = "cuda"
+            device_to_use = preferred_device
+
+            if preferred_device == "cuda":
+                try:
+                    model.to("cuda")
+                    LOGGER.info("XTTS modeli GPU üzerinde başlatıldı.")
+                except Exception as exc:
+                    LOGGER.warning(
+                        "XTTS modeli GPU'ya taşınamadı (%s). CUDA kullanılabilir değil, CPU ile devam ediliyor.",
+                        exc,
+                    )
+                    device_to_use = "cpu"
+
+            if device_to_use == "cpu":
+                try:
+                    model.to("cpu")
+                except Exception as exc:
+                    raise SpeechEngineUnavailable(
+                        "XTTS modeli CPU'da başlatılamadı: %s" % exc
+                    ) from exc
+                if not _XTTS_CPU_WARNED:
+                    LOGGER.warning("CUDA kullanılabilir değil, XTTS CPU üzerinde devam ediyor.")
+                    _XTTS_CPU_WARNED = True
+
+            _XTTS_DEVICE = device_to_use
             _XTTS_MODEL = model
+        else:
+            if preferred_device == "cuda" and _XTTS_DEVICE != "cuda":
+                try:
+                    _XTTS_MODEL.to("cuda")  # type: ignore[union-attr]
+                    _XTTS_DEVICE = "cuda"
+                    LOGGER.info("XTTS modeli sonradan GPU'ya taşındı.")
+                except Exception as exc:
+                    LOGGER.debug("XTTS modelini GPU'ya taşıma girişimi başarısız: %s", exc)
         return _XTTS_MODEL
 
 
