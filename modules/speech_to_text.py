@@ -54,13 +54,15 @@ LOGGER = logging.getLogger(__name__)
 SAMPLERATE = 16_000
 CHANNELS = 1
 DEFAULT_SILENCE_THRESHOLD = 0.01
-DEFAULT_SILENCE_DURATION = 1.5
+DEFAULT_SILENCE_DURATION = 2.0
 DEFAULT_MODEL_ENV = "WHISPER_MODEL_ID"
 DEFAULT_MODEL_ID = "tiny"
 RAW_AUDIO_FILENAME = "mic.wav"
 CLEAN_AUDIO_FILENAME = "cleaned_mic.wav"
 _WEBRTC_INFO_LOGGED = False
 _RNNOISE_INFO_LOGGED = False
+_MIN_DYNAMIC_THRESHOLD = 0.015
+_SPEECH_START_WINDOW_SEC = 0.25
 
 _MODEL_LOCK = threading.Lock()
 _WHISPER_MODEL: Optional[Tuple[str, str, object]] = None
@@ -310,13 +312,19 @@ def listen_until_silence(
     if np is None:  # pragma: no cover - optional dependency
         raise SpeechToTextError("numpy kütüphanesi eksik. `pip install numpy` komutunu çalıştırın.")
 
+    silence_duration = max(2.0, silence_duration)
+
     buffer: list["np.ndarray"] = []
     audio_queue: "queue.Queue[np.ndarray]" = queue.Queue()
     recording = True
     silent_time = 0.0
     heard_audio = False
     frame_length = max(1, int(samplerate * 0.02))
+    frame_seconds = frame_length / float(samplerate)
     start_time = time.monotonic()
+    speech_duration = 0.0
+    noise_floor = max(threshold * 0.5, _MIN_DYNAMIC_THRESHOLD / 2)
+    effective_threshold = max(threshold, _MIN_DYNAMIC_THRESHOLD)
 
     def _callback(indata, frames, time_info, status):  # type: ignore[override]
         nonlocal recording
@@ -352,15 +360,27 @@ def listen_until_silence(
             buffer.append(samples)
 
             rms = _rms(samples)
-            if rms >= threshold:
-                heard_audio = True
+
+            # Gürültü tabanını güncelle (yalnızca düşük enerji durumlarında)
+            if rms < effective_threshold:
+                noise_floor = 0.9 * noise_floor + 0.1 * rms
+            effective_threshold = max(threshold, noise_floor * 3.5, _MIN_DYNAMIC_THRESHOLD)
+
+            if rms >= effective_threshold:
+                speech_duration += frame_seconds
+                if speech_duration >= _SPEECH_START_WINDOW_SEC:
+                    heard_audio = True
                 silent_time = 0.0
             else:
-                silent_time += len(samples) / samplerate
-                if heard_audio and silent_time >= silence_duration:
-                    LOGGER.debug("Sessizlik eşiği aşıldı: %.2fs", silent_time)
-                    recording = False
-                    break
+                if heard_audio:
+                    silent_time += len(samples) / samplerate
+                    if silent_time >= silence_duration:
+                        LOGGER.debug("Sessizlik eşiği aşıldı: %.2fs", silent_time)
+                        recording = False
+                        break
+                else:
+                    # Konuşma henüz başlamadıysa süreyi yavaşça azalt
+                    speech_duration = max(0.0, speech_duration - frame_seconds)
 
             if max_duration is not None and (time.monotonic() - start_time) > max_duration:
                 LOGGER.debug("Maksimum dinleme süresi aşıldı (%.2fs)", max_duration)
