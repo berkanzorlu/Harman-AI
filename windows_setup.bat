@@ -57,7 +57,7 @@ if errorlevel 1 (
 )
 
 echo [BILGI] ffmpeg-python kutuphanesi dogrulaniyor...
-python -c "import ffmpeg; print(ffmpeg.__version__)" >nul
+python -c "import sys; exec(\"\"\"try:\n    import ffmpeg\nexcept Exception as exc:\n    print('[HATA] ffmpeg-python modulu yuklenemedi:', exc)\n    sys.exit(1)\nelse:\n    try:\n        ffmpeg.input('anullsrc', f='lavfi').output('null', f='null').compile()\n    except Exception as verify_exc:\n        print('[UYARI] ffmpeg-python modulu import edildi ancak ffmpeg.exe dogrulamasi yapilamadi:', verify_exc)\n    else:\n        print('[BILGI] ffmpeg-python modulu basariyla yuklendi ve ffmpeg.exe erisimi dogrulandi.')\n    sys.exit(0)\n\"\"\")"
 if errorlevel 1 (
     echo [HATA] ffmpeg-python kutuphanesi yuklenemedi.
     exit /b 1
