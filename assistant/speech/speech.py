@@ -11,11 +11,6 @@ from dataclasses import dataclass, field
 from typing import Iterable, Optional
 
 try:  # pragma: no cover - optional dependency
-    import speech_recognition as sr
-except ImportError:  # pragma: no cover - optional dependency
-    sr = None  # type: ignore
-
-try:  # pragma: no cover - optional dependency
     import pyaudio
 except ImportError:  # pragma: no cover - optional dependency
     pyaudio = None  # type: ignore
@@ -44,6 +39,24 @@ try:  # pragma: no cover - optional dependency
     from TTS.api import TTS as CoquiTTS
 except ImportError:  # pragma: no cover - optional dependency
     CoquiTTS = None  # type: ignore
+
+try:  # pragma: no cover - optional dependency
+    from modules.speech_to_text import (
+        DEFAULT_SILENCE_DURATION as STT_DEFAULT_SILENCE_DURATION,
+        DEFAULT_SILENCE_THRESHOLD as STT_DEFAULT_SILENCE_THRESHOLD,
+        SAMPLERATE as STT_DEFAULT_SAMPLERATE,
+        SpeechToTextError,
+        transcribe_audio,
+    )
+except Exception:  # pragma: no cover - optional dependency
+    STT_DEFAULT_SILENCE_DURATION = 1.5
+    STT_DEFAULT_SILENCE_THRESHOLD = 0.01
+    STT_DEFAULT_SAMPLERATE = 16_000
+    class _FallbackSpeechError(RuntimeError):
+        pass
+
+    SpeechToTextError = _FallbackSpeechError  # type: ignore[assignment]
+    transcribe_audio = None  # type: ignore[assignment]
 
 from assistant.speech.voices import XTTS_SPEAKERS
 
@@ -388,47 +401,40 @@ class SpeechSynthesizer:
 
 @dataclass
 class SpeechRecognizer:
-    energy_threshold: int = 250
-    pause_threshold: float = 2.2
-    phrase_time_limit: Optional[int] = 25
-    non_speaking_duration: float = 0.8
+    """Wrapper around the faster-whisper streaming recogniser."""
+
+    silence_threshold: float = STT_DEFAULT_SILENCE_THRESHOLD
+    silence_duration: float = STT_DEFAULT_SILENCE_DURATION
+    samplerate: int = STT_DEFAULT_SAMPLERATE
+    max_listen_seconds: Optional[float] = None
 
     def listen(self, timeout: Optional[int] = None) -> str:
-        if sr is None:
+        if transcribe_audio is None:
             raise SpeechEngineUnavailable(
-                "speech_recognition kütüphanesi eksik. `pip install SpeechRecognition` komutunu çalıştırın."
+                "Whisper tabanlı konuşma tanıma modülü bulunamadı. `pip install faster-whisper sounddevice numpy` komutunu çalıştırın."
             )
-        recognizer = sr.Recognizer()
-        recognizer.energy_threshold = self.energy_threshold
-        recognizer.pause_threshold = self.pause_threshold
-        recognizer.non_speaking_duration = self.non_speaking_duration
-        recognizer.dynamic_energy_threshold = True
-        with sr.Microphone() as source:
-            try:
-                recognizer.adjust_for_ambient_noise(source, duration=0.6)
-            except Exception:  # pragma: no cover - environment dependent
-                pass
-            audio = recognizer.listen(
-                source,
-                timeout=timeout,
-                phrase_time_limit=self.phrase_time_limit,
-            )
+
+        max_duration: Optional[float]
+        if self.max_listen_seconds is None:
+            max_duration = None
+        else:
+            max_duration = float(self.max_listen_seconds)
+
+        if timeout is not None:
+            timeout_float = float(timeout)
+            max_duration = timeout_float if max_duration is None else min(max_duration, timeout_float)
+
         try:
-            return recognizer.recognize_google(audio, language="tr-TR")
-        except sr.UnknownValueError:
-            try:
-                result = recognizer.recognize_google(audio, language="tr-TR", show_all=True)
-            except sr.UnknownValueError:
-                return ""
-            if isinstance(result, dict):
-                alternatives = result.get("alternative")
-                if isinstance(alternatives, list):
-                    for option in alternatives:
-                        if isinstance(option, dict):
-                            transcript = option.get("transcript")
-                            if transcript:
-                                return str(transcript)
-            return ""
+            text = transcribe_audio(
+                threshold=self.silence_threshold,
+                silence_duration=self.silence_duration,
+                samplerate=self.samplerate,
+                timeout=timeout,
+                max_duration=max_duration,
+            )
+        except SpeechToTextError as exc:
+            raise SpeechEngineUnavailable(str(exc)) from exc
+        return text.strip()
 
 
 __all__ = [
