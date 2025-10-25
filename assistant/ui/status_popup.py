@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import queue
 import threading
 from dataclasses import dataclass
-from typing import Dict, Optional, Tuple
+from typing import Dict, Optional
 
 __all__ = ["StatusPopup", "StatusPopupUnavailable"]
 
@@ -46,6 +45,9 @@ class StatusPopup:
         height: int = 110,
         margin: int = 16,
     ) -> None:
+        if threading.current_thread() is not threading.main_thread():
+            raise StatusPopupUnavailable("Durum penceresi yalnızca ana iş parçacığında oluşturulabilir.")
+
         try:
             import tkinter as tk
         except Exception as exc:  # pragma: no cover - Tk may be unavailable during tests
@@ -56,13 +58,13 @@ class StatusPopup:
         self._width = width
         self._height = height
         self._margin = margin
-        self._queue: "queue.Queue[Tuple[str, Optional[str], Optional[str]]]" = queue.Queue()
-        self._stop_event = threading.Event()
-        self._ready = threading.Event()
-        self._thread = threading.Thread(target=self._run, name="StatusPopupThread", daemon=True)
-        self._thread.start()
-        if not self._ready.wait(timeout=3.0):
-            raise StatusPopupUnavailable("Durum penceresi başlatılamadı")
+        self._visible = False
+        self._root = self._initialise_root()
+        self._frame: Optional[object] = None
+        self._title_label: Optional[object] = None
+        self._subtitle: Optional[object] = None
+        self._circle: Optional[object] = None
+        self._build_contents()
 
     # Public API -----------------------------------------------------
 
@@ -72,24 +74,41 @@ class StatusPopup:
         if not message:
             self.hide()
             return
-        self._queue.put(("show", message, tone))
+        if self._subtitle is None:
+            return
+        self._apply_style(tone)
+        self._subtitle.configure(text=message)
+        self._show_window()
+        self._pump_events()
 
     def hide(self) -> None:
         """Hide the popup window."""
 
-        self._queue.put(("hide", None, None))
+        if self._root is None:
+            return
+        self._root.withdraw()
+        self._visible = False
+        self._pump_events()
 
     def stop(self) -> None:
-        """Stop the popup thread and close the window."""
+        """Destroy the popup window."""
 
-        self._queue.put(("stop", None, None))
-        self._stop_event.set()
-        if self._thread.is_alive():
-            self._thread.join(timeout=1.0)
+        if self._root is None:
+            return
+        try:
+            self._root.destroy()
+        except Exception:
+            pass
+        finally:
+            self._root = None
+            self._frame = None
+            self._title_label = None
+            self._subtitle = None
+            self._circle = None
 
     # Internal helpers ------------------------------------------------
 
-    def _run(self) -> None:  # pragma: no cover - UI thread not unit-tested
+    def _initialise_root(self):  # pragma: no cover - UI not unit-tested
         tk = self._tk
         root = tk.Tk()
         root.withdraw()
@@ -106,20 +125,26 @@ class StatusPopup:
         root.title(self._title)
         root.resizable(False, False)
         root.protocol("WM_DELETE_WINDOW", lambda: None)
+        return root
 
-        frame = tk.Frame(root, bg=self._STYLES["default"].background, padx=18, pady=14, bd=0, highlightthickness=0)
+    def _build_contents(self) -> None:  # pragma: no cover - UI not unit-tested
+        if self._root is None:
+            return
+        tk = self._tk
+        style = self._STYLES["default"]
+        frame = tk.Frame(self._root, bg=style.background, padx=18, pady=14, bd=0, highlightthickness=0)
         frame.pack(fill="both", expand=True)
 
-        circle_canvas = tk.Canvas(frame, width=22, height=22, highlightthickness=0, bg=self._STYLES["default"].background)
+        circle_canvas = tk.Canvas(frame, width=22, height=22, highlightthickness=0, bg=style.background)
         circle_canvas.pack(anchor="w", pady=(0, 6))
-        circle_canvas.create_oval(3, 3, 19, 19, fill=self._STYLES["default"].circle, outline="")
+        circle_canvas.create_oval(3, 3, 19, 19, fill=style.circle, outline="")
 
         title_label = tk.Label(
             frame,
             text=self._title,
             font=("Segoe UI", 14, "bold"),
-            fg=self._STYLES["default"].accent,
-            bg=self._STYLES["default"].background,
+            fg=style.accent,
+            bg=style.background,
         )
         title_label.pack(anchor="w")
 
@@ -127,50 +152,27 @@ class StatusPopup:
             frame,
             text="Harman sizi dinliyor...",
             font=("Segoe UI", 11),
-            fg=self._STYLES["default"].foreground,
-            bg=self._STYLES["default"].background,
+            fg=style.foreground,
+            bg=style.background,
             wraplength=self._width - 48,
             justify="left",
         )
         subtitle.pack(anchor="w", pady=(4, 0))
 
         self._frame = frame
-        self._root = root
         self._title_label = title_label
         self._subtitle = subtitle
         self._circle = circle_canvas
-        self._visible = False
-
-        self._ready.set()
-
-        def _poll_queue() -> None:
-            while True:
-                try:
-                    action, payload, tone = self._queue.get_nowait()
-                except queue.Empty:
-                    break
-                if action == "stop":
-                    root.after(0, root.destroy)
-                    return
-                if action == "hide":
-                    root.withdraw()
-                    self._visible = False
-                    continue
-                if action == "show" and payload:
-                    self._apply_style(tone or "default")
-                    self._subtitle.configure(text=payload)
-                    if not self._visible:
-                        self._show_window()
-                    else:
-                        root.deiconify()
-                        root.lift()
-            if not self._stop_event.is_set():
-                root.after(120, _poll_queue)
-
-        _poll_queue()
-        root.mainloop()
 
     def _apply_style(self, tone: str) -> None:
+        if (
+            self._root is None
+            or self._frame is None
+            or self._subtitle is None
+            or self._title_label is None
+            or self._circle is None
+        ):
+            return
         style = self._STYLES.get(tone, self._STYLES["default"])
         self._frame.configure(bg=style.background)
         self._subtitle.configure(bg=style.background, fg=style.foreground)
@@ -181,6 +183,8 @@ class StatusPopup:
         self._root.configure(bg=style.border)
 
     def _show_window(self) -> None:
+        if self._root is None:
+            return
         self._root.update_idletasks()
         screen_w = self._root.winfo_screenwidth()
         x_pos = max(0, screen_w - self._width - self._margin)
@@ -193,6 +197,15 @@ class StatusPopup:
         except Exception:
             pass
         self._visible = True
+
+    def _pump_events(self) -> None:
+        if self._root is None:
+            return
+        try:
+            self._root.update_idletasks()
+            self._root.update()
+        except Exception:
+            pass
 
     def __del__(self) -> None:  # pragma: no cover - best-effort cleanup
         try:

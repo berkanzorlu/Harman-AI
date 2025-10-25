@@ -196,7 +196,6 @@ def transcribe_audio(
             vad_filter=False,
             beam_size=5,
             temperature=0.0,
-            sampling_rate=samplerate,
         )
     except Exception as exc:  # pragma: no cover - runtime guard
         raise SpeechToTextError(f"Whisper transkripsiyonu başarısız: {exc}") from exc

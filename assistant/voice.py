@@ -343,6 +343,7 @@ def _attempt_learning(
 def run_voice_assistant() -> int:
     ensure_license()
     set_voice_mode_active(True)
+    print("✅ Sesli Asistan Başarıyla Başlatıldı")
     engine: SelfImprovementEngine | None = None
     try:
         context = AssistantContext()

@@ -19,7 +19,7 @@ Jarvis benzeri, Windows işletim sisteminin tamamını sesli veya metin tabanlı
 - 🎨 **Görsel Tasarım** – OpenRouter yönlendirmeli logo tasarımı üretir ve çıktıları kalıcı tasarım klasörüne kaydeder (`assistant.automation.design`).
 - 🧠 **Öğrenen Hafıza** – Başarısız komutlarda uygulama yollarını veya çok adımlı çözümleri keşfeder; yeni komut dizilerini ve kullanıcı tercihlerini Windows'ta `C:\harman\knowledge.json`, diğer ortamlarda ise depo kökündeki `harman_data/knowledge.json` dosyasında saklar (`assistant.learning`).
 - 🧪 **Kendini Geliştirme Atölyesi** – `self_guncelle` komutu ile Harman kendi kod tabanına Python parçacıkları uygulayabilir, güncellemeleri aynı kalıcı dizindeki `self-updates` klasörüne kaydedip her başlangıçta yeniden yükler.
-- 🧾 **Log & Debug Modu** – `debug_ac`, `debug_kapat` ve `debug_durum` komutları ayrıntılı logları açıp kapatır; çıktı hem konsola hem de `C:\harman\logs\assistant.log` (veya `harman_data/logs/assistant.log`) dosyasına yazılır.
+- 🧾 **Log & Debug Modu** – `debug_ac`, `debug_kapat` ve `debug_durum` komutları ayrıntılı logları açıp kapatır; çıktı hem konsola hem de depo içindeki `assistant/logs/debug.log` dosyasına yazılır.
 - 🗣️ **Konuşma Hafızası** – Önceki diyalogları ve sonuçlarını hatırlayıp “ne konuşmuştuk” gibi sorulara özet verir, kişisel hitap tercihlerinizi saklar (`assistant.learning.conversation`).
 - ⚡ **OpenRouter Tabanlı Öğrenme** – Bilinmeyen görevlerde Maverick planlayıcısı yeni komut dizileri veya PowerShell talimatları üretip kalıcı hafızaya ekler.
 - 🔊 **Sesli Etkileşim Arayüzleri** – Coqui XTTS v2 tabanlı çok dilli konuşma sentezi, barge-in destekli `audio.tts_player` + `audio.mic_vad_monitor` bileşenleri ve duygusal ton seçimi (`assistant.speech`, `assistant.controller`).

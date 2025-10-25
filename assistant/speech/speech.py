@@ -135,27 +135,13 @@ def _patch_transformers_beam_search() -> None:
     if hasattr(transformers, "BeamSearchScorer"):
         return
 
-    candidates = (
-        "transformers.generation.beam_search",
-        "transformers.generation",
-    )
-
-    last_error: Optional[Exception] = None
-    for dotted in candidates:
-        try:
-            module = __import__(dotted, fromlist=["BeamSearchScorer"])
-            scorer = getattr(module, "BeamSearchScorer")
-        except Exception as exc:  # pragma: no cover - import guard
-            last_error = exc
-            continue
-        else:
-            setattr(transformers, "BeamSearchScorer", scorer)
-            return
-
-    raise SpeechEngineUnavailable(
-        "transformers BeamSearchScorer bulunamadı. `pip install \"transformers<4.49\"` komutunu "
-        "çalıştırabilir veya mevcut sürümü güncelleyebilirsiniz."
-    ) from last_error
+    try:
+        from transformers.generation.beam_search import BeamSearchScorer  # type: ignore
+    except Exception as exc:  # pragma: no cover - import guard
+        raise SpeechEngineUnavailable(
+            "BeamSearchScorer içe aktarılamadı. transformers==4.36.2 sürümünü kurduğunuzdan emin olun."
+        ) from exc
+    setattr(transformers, "BeamSearchScorer", BeamSearchScorer)
 
 
 def _ensure_xtts_model() -> object:
@@ -169,19 +155,22 @@ def _ensure_xtts_model() -> object:
         raise SpeechEngineUnavailable(
             "sounddevice kütüphanesi eksik. `pip install sounddevice` komutunu çalıştırın."
         )
+    if torch is None:
+        raise SpeechEngineUnavailable("PyTorch kütüphanesi eksik. `pip install torch==2.1.0` komutunu çalıştırın.")
+    if not torch.cuda.is_available():  # pragma: no cover - hardware dependent
+        raise SpeechEngineUnavailable(
+            "XTTS modeli GPU gerektirir ancak CUDA kullanılabilir değil. Uygun bir GPU ve sürücü kurulumunu sağlayın."
+        )
 
     global _XTTS_MODEL
     with _XTTS_LOCK:
         if _XTTS_MODEL is None:
             _patch_transformers_beam_search()
             model = CoquiTTS(model_name="tts_models/multilingual/multi-dataset/xtts_v2")
-            device = "cpu"
-            if torch is not None and torch.cuda.is_available():  # pragma: no cover - hardware dependent
-                device = "cuda"
             try:
-                model.to(device)
-            except Exception:  # pragma: no cover - runtime guard
-                pass
+                model.to("cuda")
+            except Exception as exc:  # pragma: no cover - runtime guard
+                raise SpeechEngineUnavailable(f"XTTS modeli GPU'ya taşınamadı: {exc}") from exc
             _XTTS_MODEL = model
         return _XTTS_MODEL
 

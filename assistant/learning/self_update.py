@@ -7,7 +7,7 @@ import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, Optional
+from typing import TYPE_CHECKING, Callable, Dict, Optional
 
 from .knowledge import KnowledgeStore, get_storage_root
 
@@ -77,7 +77,23 @@ class SelfUpdateWorkspace:
 
     def _apply_code(self, name: str, code: str, assistant: "JarvisAssistant") -> None:
         namespace: Dict[str, object] = {"assistant": assistant}
-        exec(code, namespace, namespace)  # noqa: S102 - controlled execution environment
+        helper: Optional[Callable[..., object]] = getattr(assistant, "olustur", None)
+        if helper is not None:
+            namespace["olustur"] = helper
+        else:
+            namespace.setdefault(
+                "olustur",
+                lambda *args, **kwargs: LOGGER.debug(
+                    "Self-update kodu 'olustur' yardımcısını çağırdı ancak tanımlı değil. args=%s kwargs=%s",
+                    args,
+                    kwargs,
+                ),
+            )
+        try:
+            compiled = compile(code, f"<self-update:{name}>", "exec")
+        except SyntaxError as exc:
+            raise RuntimeError(f"Kendini geliştirme kodu derlenemedi: {exc}") from exc
+        exec(compiled, namespace, namespace)  # noqa: S102 - controlled execution environment
         apply_fn = namespace.get("apply")
         if callable(apply_fn):
             apply_fn(assistant)

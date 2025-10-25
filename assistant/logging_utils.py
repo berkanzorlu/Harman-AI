@@ -6,8 +6,6 @@ import logging
 from pathlib import Path
 from typing import Optional
 
-from assistant.learning.knowledge import get_storage_root
-
 _CONFIGURED = False
 _LOG_FILE: Optional[Path] = None
 _CONSOLE_HANDLER: Optional[logging.Handler] = None
@@ -24,9 +22,10 @@ def setup_logging(default_level: int = logging.INFO) -> Path:
     if _CONFIGURED and _LOG_FILE is not None:
         return _LOG_FILE
 
-    log_dir = get_storage_root() / "logs"
+    base_dir = Path(__file__).resolve().parent
+    log_dir = base_dir / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
-    log_path = log_dir / "assistant.log"
+    log_path = log_dir / "debug.log"
 
     root_logger = logging.getLogger()
     root_logger.setLevel(default_level)

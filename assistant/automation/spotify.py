@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import platform
 import time
+import warnings
 from typing import Iterable, Optional
 
 from assistant.automation import system
@@ -15,6 +16,12 @@ except ImportError:  # pragma: no cover - opsiyonel bağımlılık
     pyautogui = None  # type: ignore
 
 try:  # pragma: no cover - Windows'a özgü bağımlılık
+    warnings.filterwarnings(
+        "ignore",
+        message="Revert to STA COM threading mode",
+        category=UserWarning,
+        module="pywinauto",
+    )
     from pywinauto import Application  # type: ignore
     from pywinauto.findwindows import ElementNotFoundError  # type: ignore
 except ImportError:  # pragma: no cover - opsiyonel bağımlılık

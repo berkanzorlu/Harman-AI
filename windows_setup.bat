@@ -68,6 +68,7 @@ goto END
 :RUN_VOICE
 echo.
 echo [BILGI] Sesli asistan modu baslatiliyor...
+echo ✅ Sesli Asistan Başarıyla Başlatıldı
 python -m assistant.voice
 
 goto END
