@@ -34,7 +34,7 @@ try:
     from TTS.tts.models.xtts import XttsAudioConfig, XttsArgs
     from TTS.tts.configs.xtts_config import XttsConfig
     from TTS.config.shared_configs import BaseDatasetConfig
-    
+
     # XTTS modelinin tüm güvenli sınıflarını whitelist'e ekle
     if hasattr(torch, "serialization") and hasattr(torch.serialization, "add_safe_globals"):
         torch.serialization.add_safe_globals([
@@ -90,6 +90,7 @@ DEFAULT_VOICE_TONE = "Tanja Adelina"
 
 _XTTS_LOCK = threading.Lock()
 _XTTS_MODEL: Optional[object] = None
+_XTTS_DEVICE: Optional[str] = None
 _SPEAKER_LOOKUP = {voice.lower(): voice for voice in XTTS_SPEAKERS}
 
 
@@ -168,20 +169,34 @@ def _ensure_xtts_model() -> object:
         raise SpeechEngineUnavailable("sounddevice kütüphanesi eksik. `pip install sounddevice` komutunu çalıştırın.")
     if torch is None:
         raise SpeechEngineUnavailable("PyTorch kütüphanesi eksik. `pip install torch==2.1.0` komutunu çalıştırın.")
-    if not torch.cuda.is_available():
-        raise SpeechEngineUnavailable(
-            "XTTS modeli GPU gerektirir ancak CUDA kullanılabilir değil. Uygun bir GPU ve sürücü kurulumunu sağlayın."
-        )
 
-    global _XTTS_MODEL
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+
+    global _XTTS_MODEL, _XTTS_DEVICE
     with _XTTS_LOCK:
         if _XTTS_MODEL is None:
             _patch_transformers_beam_search()
             model = CoquiTTS(model_name="tts_models/multilingual/multi-dataset/xtts_v2")
-            try:
-                model.to("cuda")
-            except Exception as exc:
-                raise SpeechEngineUnavailable(f"XTTS modeli GPU'ya taşınamadı: {exc}") from exc
+            target_device = device
+            if target_device == "cuda":
+                try:
+                    model.to("cuda")
+                    LOGGER.info("XTTS modeli GPU üzerinde başlatıldı.")
+                except Exception as exc:
+                    LOGGER.warning(
+                        "XTTS modeli GPU'ya taşınamadı (%s). CPU moduna geçiliyor, lütfen CUDA kurulumunu kontrol edin.",
+                        exc,
+                    )
+                    target_device = "cpu"
+            if target_device == "cpu":
+                try:
+                    model.to("cpu")
+                except Exception as exc:  # pragma: no cover - runtime guard
+                    raise SpeechEngineUnavailable(
+                        f"XTTS modeli CPU üzerinde başlatılamadı: {exc}"
+                    ) from exc
+                LOGGER.info("XTTS modeli CPU üzerinde çalışıyor; konuşma sentezi daha yavaş olabilir.")
+            _XTTS_DEVICE = target_device
             _XTTS_MODEL = model
         return _XTTS_MODEL
 
@@ -192,12 +207,15 @@ def speak_xtts(text: str, speaker: str = DEFAULT_VOICE_TONE, lang: str = "tr") -
         return
     model = _ensure_xtts_model()
     resolved_speaker = _resolve_speaker_name(speaker)
-    waveform = model.tts(
-        text=cleaned,
-        speaker=resolved_speaker,
-        language=lang,
-        split_sentences=False,
-    )
+    try:
+        waveform = model.tts(
+            text=cleaned,
+            speaker=resolved_speaker,
+            language=lang,
+            split_sentences=False,
+        )
+    except Exception as exc:
+        raise SpeechEngineUnavailable(f"XTTS sentezi başarısız oldu: {exc}") from exc
     array = np.array(waveform, dtype=np.float32)
     if array.size == 0:
         raise SpeechEngineUnavailable("XTTS boş ses verisi döndürdü.")
@@ -291,12 +309,15 @@ class SpeechSynthesizer:
         if np is None:
             raise SpeechEngineUnavailable("numpy kütüphanesi eksik. `pip install numpy` komutunu çalıştırın.")
         model = _ensure_xtts_model()
-        waveform = model.tts(
-            text=text,
-            speaker=_resolve_speaker_name(self.voice_tone),
-            language=self.voice_language,
-            split_sentences=False,
-        )
+        try:
+            waveform = model.tts(
+                text=text,
+                speaker=_resolve_speaker_name(self.voice_tone),
+                language=self.voice_language,
+                split_sentences=False,
+            )
+        except Exception as exc:
+            raise SpeechEngineUnavailable(f"XTTS sentezi başarısız oldu: {exc}") from exc
         array = np.array(waveform, dtype=np.float32)
         if array.size == 0:
             return False

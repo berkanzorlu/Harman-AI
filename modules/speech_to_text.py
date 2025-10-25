@@ -21,8 +21,10 @@ except ImportError:  # pragma: no cover - optional dependency
 
 try:  # pragma: no cover - optional dependency
     from faster_whisper import WhisperModel
-except ImportError:  # pragma: no cover - optional dependency
+    _WHISPER_IMPORT_ERROR: Optional[BaseException] = None
+except Exception as exc:  # pragma: no cover - optional dependency
     WhisperModel = None  # type: ignore
+    _WHISPER_IMPORT_ERROR = exc
 
 
 LOGGER = logging.getLogger(__name__)
@@ -47,8 +49,12 @@ def _load_whisper_model() -> WhisperModel:
     """Load (or reuse) the Whisper model with sensible fallbacks."""
 
     if WhisperModel is None:  # pragma: no cover - optional dependency
+        detail = ""
+        if '_WHISPER_IMPORT_ERROR' in globals() and _WHISPER_IMPORT_ERROR is not None:
+            detail = f" ({_WHISPER_IMPORT_ERROR})"
         raise SpeechToTextError(
-            "faster-whisper kütüphanesi eksik. `pip install faster-whisper` komutunu çalıştırın."
+            "faster-whisper kütüphanesi eksik veya yüklenemedi. `pip install faster-whisper` komutunu "
+            f"çalıştırın ve CTranslate2/ffmpeg bağımlılıklarını doğrulayın.{detail}"
         )
 
     try:  # pragma: no cover - optional dependency
