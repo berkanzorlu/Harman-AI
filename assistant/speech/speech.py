@@ -36,12 +36,18 @@ try:
     from TTS.config.shared_configs import BaseDatasetConfig
     
     # XTTS modelinin tüm güvenli sınıflarını whitelist'e ekle
-    torch.serialization.add_safe_globals([
-        XttsAudioConfig,
-        XttsArgs,
-        XttsConfig,
-        BaseDatasetConfig,
-    ])
+    if hasattr(torch, "serialization") and hasattr(torch.serialization, "add_safe_globals"):
+        torch.serialization.add_safe_globals([
+            XttsAudioConfig,
+            XttsArgs,
+            XttsConfig,
+            BaseDatasetConfig,
+        ])
+    else:  # pragma: no cover - depends on runtime torch version
+        warnings.warn(
+            "torch.serialization.add_safe_globals bulunamadı; XTTS modeli güvenli yükleme listesi atlandı.",
+            RuntimeWarning,
+        )
 
 except ImportError:
     torch = None  # type: ignore
