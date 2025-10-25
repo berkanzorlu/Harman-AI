@@ -1,8 +1,9 @@
-"""Automated FFmpeg developer package bootstrap for Harman AI on Windows.
+"""Automated FFmpeg bootstrap for Harman AI on Windows.
 
-This script downloads and extracts an FFmpeg build that contains the
-necessary developer libraries required for compiling PyAV. It is a
-no-op on non-Windows platforms or when the target library already exists.
+This script downloads and extracts an FFmpeg build that exposes ``ffmpeg``
+and ``ffprobe`` executables so media helpers (via :mod:`ffmpeg`) can run
+without manual setup. It is a no-op on non-Windows platforms or when the
+target binaries already exist.
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ DEFAULT_URL = (
     "ffmpeg-master-latest-win64-gpl-shared.zip"
 )
 TARGET_DIR = Path(os.environ.get("HARMAN_FFMPEG_ROOT", r"C:\\ffmpeg"))
-REQUIRED_LIB = TARGET_DIR / "lib" / "avformat.lib"
+REQUIRED_BIN = TARGET_DIR / "bin" / "ffmpeg.exe"
 
 
 def _log(message: str) -> None:
@@ -31,12 +32,12 @@ def ensure_ffmpeg() -> int:
     if platform.system().lower() != "windows":
         return 0
 
-    if REQUIRED_LIB.exists():
-        _log(f"Developer libraries already present at {REQUIRED_LIB}")
+    if REQUIRED_BIN.exists():
+        _log(f"FFmpeg already present at {REQUIRED_BIN}")
         return 0
 
     url = os.environ.get("HARMAN_FFMPEG_URL", DEFAULT_URL)
-    _log(f"Developer libraries not found. Downloading build from {url} ...")
+    _log(f"FFmpeg binaries not found. Downloading build from {url} ...")
 
     try:
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -49,7 +50,7 @@ def ensure_ffmpeg() -> int:
 
             extracted_root = None
             for candidate in Path(tmp_dir).iterdir():
-                if candidate.is_dir() and (candidate / "lib").exists():
+                if candidate.is_dir() and (candidate / "bin").exists():
                     extracted_root = candidate
                     break
 
@@ -69,11 +70,11 @@ def ensure_ffmpeg() -> int:
         _log(f"Failed to download or extract FFmpeg developer build: {exc}")
         return 1
 
-    if REQUIRED_LIB.exists():
-        _log(f"FFmpeg developer libraries installed under {TARGET_DIR}")
+    if REQUIRED_BIN.exists():
+        _log(f"FFmpeg binaries installed under {TARGET_DIR}")
         return 0
 
-    _log("Installation completed but avformat.lib was not found")
+    _log("Installation completed but ffmpeg.exe was not found")
     return 1
 
 

@@ -22,6 +22,7 @@ assistant/
 │   ├── files.py          # Dosya arama, masaüstü/belgeler kısayollarını çözme ve şablon yardımcıları
 │   ├── excel.py          # openpyxl tabanlı Excel otomasyonu
 │   ├── system.py         # Pano, ekran görüntüsü, medya, ses, yeniden başlatma ve PowerShell kontrolü
+│   ├── media.py          # ffmpeg-python ile ses çıkarma ve medya analiz yardımcıları
 │   ├── design.py         # OpenRouter yönlendirmeli logo tasarımları üretir ve kalıcı klasöre kaydeder
 │   ├── spotify.py        # Spotify masaüstünü yerel kısayollarla kontrol eder
 │   ├── vision.py         # OCR temelli ekran okuma ve çeviri yardımcıları

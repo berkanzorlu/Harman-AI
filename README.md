@@ -98,16 +98,15 @@ pip install -r requirements.txt
 
 Tüm çekirdek ve isteğe bağlı modüller için gereken üçüncü parti kütüphaneler `requirements.txt` dosyasında listelenmiştir. `faster-whisper`, `sounddevice` ve `pytesseract` gibi paketlerin harici bağımlılıkları (mikrofon sürücüleri, Tesseract OCR kurulumları vb.) gerekebilir; Windows ortamınız için ilgili yükleyicileri ayrıca kurduğunuzdan emin olun.
 
-### PyAV ve FFmpeg geliştirici kitaplıkları
+### FFmpeg araçları ve `ffmpeg-python`
 
-Ses yakalama/işleme eklentileri PyAV üzerinde derlenirken FFmpeg'in geliştirici (`dev`) dosyalarına ihtiyaç duyar. Artık bu süreci manuel olarak takip etmenize gerek yok: `windows_setup.bat`, `C:\ffmpeg` dizininde uygun FFmpeg paketini bulamazsa **BtbN FFmpeg Builds** deposundan son paylaşılan `ffmpeg-master-latest-win64-gpl-shared.zip` arşivini indirip `bin`, `include` ve `lib` klasörlerini otomatik olarak yerleştirir. Kurulum adımları şu şekilde işler:
+Harman AI medya dönüştürme görevleri için `ffmpeg-python` paketini kullanır. Paket, sisteminizde çalışan `ffmpeg.exe` ve `ffprobe.exe` ikililerinin hazır olmasını beklediğinden, `windows_setup.bat` aşağıdaki adımları otomatikleştirir:
 
-1. FFmpeg geliştirici paketi indirilir ve `C:\ffmpeg` dizinine açılır.
-2. `LIB`, `INCLUDE` ve `PATH` ortam değişkenleri aktif oturum boyunca `C:\ffmpeg` altındaki klasörlere yönlendirilir.
-3. Ardından betik, PyAV'ı önceden derlenmiş (wheel) paketler üzerinden yüklemek için `scripts\windows\install_pyav.py` komutunu çalıştırır. Script önce PyAV sürümünü GitHub yayınlarından indirir; bağlantı başarısız olursa `pip install --only-binary=av av==10.0.0` komutuna geri döner.
-4. Kurulum sonunda `python -c "import av; print(av.__version__)"` komutuyla PyAV'ın kullanılabilir olduğundan emin olabilirsiniz. Dilerseniz `python -m av --version` diyerek FFmpeg sürüm bilgisini doğrulayın.
+1. `C:\ffmpeg` dizininde çalışır durumdaki bir FFmpeg dağıtımı arar; yoksa **BtbN FFmpeg Builds** deposundaki `ffmpeg-master-latest-win64-gpl-shared.zip` arşivini indirip `bin`, `include` ve `lib` klasörlerini yerleştirir.
+2. Aktif oturum için `PATH` ortam değişkenini `C:\ffmpeg\bin` klasörüne yönlendirir, böylece `ffmpeg` ve `ffprobe` komutları kullanılabilir hale gelir.
+3. Python tarafında `ffmpeg-python` paketinin kurulup kurulmadığını `python -c "import ffmpeg"` denetimiyle doğrular.
 
-Tüm adımlar betik içinde otomatikleştiği için `LNK1181` hatasıyla karşılaşmadan kurulumu tamamlayabilirsiniz. Manuel indirme yapmak istiyorsanız yine de `scripts\windows\setup_ffmpeg.py` betiğini referans alarak alternatif bir FFmpeg kaynağı belirleyebilirsiniz.
+Bu akış sayesinde PyAV derleme adımlarına gerek kalmadan FFmpeg yetenekleri kullanıma hazır olur. Farklı bir FFmpeg kaynağı tercih etmek isterseniz `scripts\windows\setup_ffmpeg.py` betiğindeki URL'yi özelleştirebilirsiniz.
 
 ## Kullanım
 
