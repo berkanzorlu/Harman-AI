@@ -180,6 +180,8 @@ def run_powershell(command: str, wait: bool = True) -> str:
         "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;"
         "$OutputEncoding=[System.Text.Encoding]::UTF8;"
     )
+    if "[System.Windows.Forms" in command and "Add-Type" not in command:
+        command = "Add-Type -AssemblyName System.Windows.Forms;" + command
     args = [
         "powershell",
         "-NoProfile",

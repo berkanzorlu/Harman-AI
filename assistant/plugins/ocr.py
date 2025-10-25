@@ -7,12 +7,13 @@ from typing import Optional
 
 try:  # pragma: no cover - optional dependency
     import pytesseract
-    from pytesseract import Output
+    from pytesseract import Output, TesseractNotFoundError
     from PIL import Image
 except ImportError:  # pragma: no cover - optional dependency
     pytesseract = None  # type: ignore
     Output = None  # type: ignore
     Image = None  # type: ignore
+    TesseractNotFoundError = RuntimeError  # type: ignore
 
 
 class OCRUnavailable(RuntimeError):
@@ -27,7 +28,12 @@ def read_text(path: str, language: str = "tur+eng", tesseract_cmd: Optional[str]
     if tesseract_cmd:
         pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
     image = Image.open(Path(path))
-    return pytesseract.image_to_string(image, lang=language)
+    try:
+        return pytesseract.image_to_string(image, lang=language)
+    except TesseractNotFoundError as exc:
+        raise OCRUnavailable(
+            "Tesseract bulunamadı. Lütfen Tesseract OCR'i kurup PATH değişkenine ekleyin."
+        ) from exc
 
 
 def read_text_data(
@@ -44,7 +50,12 @@ def read_text_data(
     if tesseract_cmd:
         pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
     image = Image.open(Path(path))
-    data = pytesseract.image_to_data(image, lang=language, output_type=Output.DICT)
+    try:
+        data = pytesseract.image_to_data(image, lang=language, output_type=Output.DICT)
+    except TesseractNotFoundError as exc:
+        raise OCRUnavailable(
+            "Tesseract bulunamadı. Lütfen Tesseract OCR'i kurup PATH değişkenine ekleyin."
+        ) from exc
     results: list[dict[str, int | str]] = []
     text_entries = data.get("text") or []
     for index, raw in enumerate(text_entries):
