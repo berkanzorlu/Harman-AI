@@ -61,6 +61,9 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "web_tools": {
         "recent_searches": [],
     },
+    "speech_to_text": {
+        "force_cleaning": False,
+    },
 }
 
 
