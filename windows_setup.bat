@@ -31,6 +31,16 @@ if errorlevel 1 (
     exit /b 1
 )
 
+set "FFMPEG_ROOT=C:\ffmpeg"
+if exist "%FFMPEG_ROOT%\lib\avformat.lib" (
+    echo [BILGI] FFmpeg gelistirici kitapliklari bulundu. Derleme icin ortam degiskenleri ayarlaniyor.
+    set "LIB=%FFMPEG_ROOT%\lib;%LIB%"
+    set "INCLUDE=%FFMPEG_ROOT%\include;%INCLUDE%"
+    set "PATH=%FFMPEG_ROOT%\bin;%PATH%"
+) else (
+    echo [UYARI] FFmpeg gelistirici kutuphaneleri bulunamadi. PyAV kurulumu icin https://www.gyan.dev/ffmpeg/builds/ adresinden 'ffmpeg-git-full' paketini indirip C:\ffmpeg altina acin.
+)
+
 echo [BILGI] pip guncelleniyor...
 python -m pip install --upgrade pip >nul
 

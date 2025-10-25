@@ -98,6 +98,39 @@ pip install -r requirements.txt
 
 Tüm çekirdek ve isteğe bağlı modüller için gereken üçüncü parti kütüphaneler `requirements.txt` dosyasında listelenmiştir. `faster-whisper`, `sounddevice` ve `pytesseract` gibi paketlerin harici bağımlılıkları (mikrofon sürücüleri, Tesseract OCR kurulumları vb.) gerekebilir; Windows ortamınız için ilgili yükleyicileri ayrıca kurduğunuzdan emin olun.
 
+### PyAV ve FFmpeg geliştirici kitaplıkları
+
+Ses yakalama/işleme eklentileri PyAV üzerinde derlenirken FFmpeg'in geliştirici (`dev`) dosyalarına ihtiyaç duyar. Windows'ta `avformat.lib` dosyası bulunamadığında `LNK1181` hatasıyla karşılaşmamak için aşağıdaki adımları izleyin:
+
+1. [Gyan.dev FFmpeg builds](https://www.gyan.dev/ffmpeg/builds/) sayfasından **`ffmpeg-git-full.7z`** paketini indirin ve `C:\ffmpeg` klasörüne açın. (Klasör içerisinde `lib\avformat.lib`, `lib\avcodec.lib`, `lib\avutil.lib`, `lib\swscale.lib`, `lib\swresample.lib` dosyalarının bulunduğundan emin olun.)
+2. Yönetici olarak aşağıdaki komutları çalıştırıp ortam değişkenlerini kalıcı hale getirin:
+   ```bat
+   setx /M LIB "C:\ffmpeg\lib;%LIB%"
+   setx /M INCLUDE "C:\ffmpeg\include;%INCLUDE%"
+   setx /M PATH "C:\ffmpeg\bin;%PATH%"
+   ```
+3. Harman AI sanal ortamı içinde aynı değişkenleri geçici olarak tanımlayın:
+   ```bat
+   set LIB=C:\ffmpeg\lib;%LIB%
+   set INCLUDE=C:\ffmpeg\include;%INCLUDE%
+   set PATH=C:\ffmpeg\bin;%PATH%
+   ```
+4. PyAV paketini yeniden kurun:
+   ```bat
+   pip install av==10.0.0 --no-build-isolation --force-reinstall
+   ```
+   Derleme aşaması yine başarısız olursa `pip install av --only-binary :all:` komutunu deneyin.
+5. Yüklemenin doğrulandığını kontrol edin:
+   ```bat
+   python -m av --version
+   ```
+   Çıktı aşağıdaki örneğe benzer olmalıdır:
+   ```
+   PyAV 10.0.0; FFmpeg 6.0
+   ```
+
+`windows_setup.bat` betiği `C:\ffmpeg\lib\avformat.lib` dosyasını bulduğunda kurulum süresi boyunca gerekli `LIB`, `INCLUDE` ve `PATH` değişkenlerini otomatik olarak ayarlar; klasör bulunamazsa nasıl kurulacağını belirten bir uyarı üretir.
+
 ## Kullanım
 
 ### Sesli asistan
@@ -261,12 +294,14 @@ başlangıçta zorunlu kılar. Sunucu bileşenleri `server/` klasöründe yer al
    ```
 
 4. Uygulamayı başlatın:
-   ```bash
-   uvicorn app.main:app --reload
-   ```
+    ```bash
+    uvicorn app.main:app --reload
+    ```
 
-Varsayılan olarak servis `http://127.0.0.1:8000` adresinde çalışır ve OpenAPI dokümantasyonu `http://127.0.0.1:8000/docs` altında
-mevcuttur.
+    > **Kolay yol:** Depo kökündeki `server_start.bat` betiği sanal ortamı etkinleştirip SQLite şemasını hazırladıktan sonra varsayılan olarak `uvicorn server.app.main:app --reload` komutunu çalıştırır. Üretim benzeri bir süreç için `server_start.bat --prod` kullanarak `0.0.0.0` üzerinde birden fazla worker ile başlatabilirsiniz.
+
+  Varsayılan olarak servis `http://127.0.0.1:8000` adresinde çalışır ve OpenAPI dokümantasyonu `http://127.0.0.1:8000/docs` altında
+  mevcuttur.
 
 ### Lisans Akışı
 
