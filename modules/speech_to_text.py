@@ -26,6 +26,11 @@ except Exception as exc:  # pragma: no cover - optional dependency
     WhisperModel = None  # type: ignore
     _WHISPER_IMPORT_ERROR = exc
 
+try:  # pragma: no cover - optional dependency
+    import whisper as openai_whisper
+except Exception:  # pragma: no cover - optional dependency
+    openai_whisper = None  # type: ignore
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -216,8 +221,28 @@ def transcribe_audio(
         return ""
 
     LOGGER.info("🧠 Ses metne dönüştürülüyor...")
-    model = _load_whisper_model()
+    try:
+        model = _load_whisper_model()
+    except SpeechToTextError as primary_error:
+        LOGGER.warning("Whisper modeli yüklenemedi, açık kaynak yedeğine düşülüyor: %s", primary_error)
+        fallback = _transcribe_with_openai_whisper(audio, language=language)
+        if fallback is not None:
+            return fallback
+        raise
 
+    try:
+        transcript = _transcribe_with_faster_whisper(model, audio, language=language)
+    except SpeechToTextError as primary_error:
+        LOGGER.warning("Whisper transkripsiyonu başarısız oldu, yedek modele geçiliyor: %s", primary_error)
+        fallback = _transcribe_with_openai_whisper(audio, language=language)
+        if fallback is not None:
+            return fallback
+        raise
+
+    return transcript
+
+
+def _transcribe_with_faster_whisper(model: WhisperModel, audio: "np.ndarray", *, language: str) -> str:
     segments: Iterable[object]
     try:
         segments, _ = model.transcribe(  # type: ignore[assignment]
@@ -243,6 +268,32 @@ def transcribe_audio(
     transcript = " ".join(texts).strip()
     LOGGER.info("🗣️ Algılanan konuşma: %s", transcript)
     return transcript
+
+
+def _transcribe_with_openai_whisper(audio: "np.ndarray", *, language: str) -> Optional[str]:
+    if openai_whisper is None:
+        LOGGER.error(
+            "Whisper yedek modeli bulunamadı. `pip install openai-whisper` komutunu çalıştırarak yükleyebilirsiniz."
+        )
+        return None
+
+    try:
+        model_id = os.environ.get("OPENAI_WHISPER_MODEL", "small")
+        LOGGER.info("🔄 Yedek Whisper modeli yükleniyor: %s (CPU)", model_id)
+        model = openai_whisper.load_model(model_id)
+    except Exception as exc:
+        LOGGER.error("Yedek Whisper modeli yüklenemedi: %s", exc)
+        return None
+
+    try:
+        result = model.transcribe(audio, language=language)
+    except Exception as exc:
+        LOGGER.error("Yedek Whisper transkripsiyonu başarısız: %s", exc)
+        return None
+
+    text = result.get("text", "").strip()
+    LOGGER.info("🗣️ (Yedek) Algılanan konuşma: %s", text)
+    return text
 
 
 __all__ = [
