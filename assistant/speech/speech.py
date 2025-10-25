@@ -170,33 +170,25 @@ def _ensure_xtts_model() -> object:
     if torch is None:
         raise SpeechEngineUnavailable("PyTorch kütüphanesi eksik. `pip install torch==2.1.0` komutunu çalıştırın.")
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if not torch.cuda.is_available():
+        raise SpeechEngineUnavailable(
+            "XTTS modeli yalnızca CUDA destekli GPU üzerinde çalışabilir. NVIDIA sürücülerini ve CUDA kurulumu" \
+            "nu doğrulayın."
+        )
 
     global _XTTS_MODEL, _XTTS_DEVICE
     with _XTTS_LOCK:
         if _XTTS_MODEL is None:
             _patch_transformers_beam_search()
             model = CoquiTTS(model_name="tts_models/multilingual/multi-dataset/xtts_v2")
-            target_device = device
-            if target_device == "cuda":
-                try:
-                    model.to("cuda")
-                    LOGGER.info("XTTS modeli GPU üzerinde başlatıldı.")
-                except Exception as exc:
-                    LOGGER.warning(
-                        "XTTS modeli GPU'ya taşınamadı (%s). CPU moduna geçiliyor, lütfen CUDA kurulumunu kontrol edin.",
-                        exc,
-                    )
-                    target_device = "cpu"
-            if target_device == "cpu":
-                try:
-                    model.to("cpu")
-                except Exception as exc:  # pragma: no cover - runtime guard
-                    raise SpeechEngineUnavailable(
-                        f"XTTS modeli CPU üzerinde başlatılamadı: {exc}"
-                    ) from exc
-                LOGGER.info("XTTS modeli CPU üzerinde çalışıyor; konuşma sentezi daha yavaş olabilir.")
-            _XTTS_DEVICE = target_device
+            try:
+                model.to("cuda")
+            except Exception as exc:
+                raise SpeechEngineUnavailable(
+                    f"XTTS modeli GPU'ya taşınamadı: {exc}. CUDA kurulumunu ve sürücülerinizi kontrol edin."
+                ) from exc
+            LOGGER.info("XTTS modeli GPU üzerinde başlatıldı.")
+            _XTTS_DEVICE = "cuda"
             _XTTS_MODEL = model
         return _XTTS_MODEL
 

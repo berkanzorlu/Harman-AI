@@ -69,8 +69,18 @@ def _load_whisper_model() -> Tuple[str, str, object]:
             f" ve ffmpeg kurulumunu doğrulayın.{detail}"
         )
 
+    if torch is None:
+        raise SpeechToTextError(
+            "PyTorch kütüphanesi eksik. CUDA destekli bir PyTorch sürümü yükleyin (ör. torch==2.1.0+cu118)."
+        )
+    if not torch.cuda.is_available():
+        raise SpeechToTextError(
+            "Whisper modeli yalnızca CUDA destekli GPU ile çalışacak şekilde yapılandırıldı. NVIDIA sürücülerini ve"
+            " CUDA kurulumunu doğrulayın."
+        )
+
     model_id = _resolve_model_id()
-    device = "cuda" if torch is not None and torch.cuda.is_available() else "cpu"
+    device = "cuda"
 
     global _WHISPER_MODEL
     with _MODEL_LOCK:
@@ -79,27 +89,14 @@ def _load_whisper_model() -> Tuple[str, str, object]:
             if cached_model_id == model_id and cached_device == device:
                 return _WHISPER_MODEL
 
-        LOGGER.info("🔎 Yükleniyor: Whisper modeli %s (%s)", model_id, device.upper())
+        LOGGER.info("🔎 Yükleniyor: Whisper modeli %s (CUDA)", model_id)
 
         try:
             model = openai_whisper.load_model(model_id, device=device)
         except Exception as exc:
-            if device == "cuda":
-                LOGGER.warning(
-                    "Whisper modeli GPU üzerinde başlatılamadı (%s). CPU moduna geçiliyor.",
-                    exc,
-                )
-                device = "cpu"
-                try:
-                    model = openai_whisper.load_model(model_id, device=device)
-                except Exception as cpu_exc:  # pragma: no cover - runtime guard
-                    raise SpeechToTextError(
-                        "Whisper modeli yüklenemedi: %s. openai-whisper ve ffmpeg kurulumunu kontrol edin." % cpu_exc
-                    ) from cpu_exc
-            else:
-                raise SpeechToTextError(
-                    "Whisper modeli yüklenemedi: %s. openai-whisper ve ffmpeg kurulumunu kontrol edin." % exc
-                ) from exc
+            raise SpeechToTextError(
+                "Whisper modeli GPU üzerinde başlatılamadı: %s. CUDA kurulumunu ve openai-whisper paketini kontrol edin." % exc
+            ) from exc
 
         _WHISPER_MODEL = (model_id, device, model)
         return _WHISPER_MODEL
