@@ -100,36 +100,14 @@ Tüm çekirdek ve isteğe bağlı modüller için gereken üçüncü parti küt�
 
 ### PyAV ve FFmpeg geliştirici kitaplıkları
 
-Ses yakalama/işleme eklentileri PyAV üzerinde derlenirken FFmpeg'in geliştirici (`dev`) dosyalarına ihtiyaç duyar. Windows'ta `avformat.lib` dosyası bulunamadığında `LNK1181` hatasıyla karşılaşmamak için aşağıdaki adımları izleyin:
+Ses yakalama/işleme eklentileri PyAV üzerinde derlenirken FFmpeg'in geliştirici (`dev`) dosyalarına ihtiyaç duyar. Artık bu süreci manuel olarak takip etmenize gerek yok: `windows_setup.bat`, `C:\ffmpeg` dizininde uygun FFmpeg paketini bulamazsa **BtbN FFmpeg Builds** deposundan son paylaşılan `ffmpeg-master-latest-win64-gpl-shared.zip` arşivini indirip `bin`, `include` ve `lib` klasörlerini otomatik olarak yerleştirir. Kurulum adımları şu şekilde işler:
 
-1. [Gyan.dev FFmpeg builds](https://www.gyan.dev/ffmpeg/builds/) sayfasından **`ffmpeg-git-full.7z`** paketini indirin ve `C:\ffmpeg` klasörüne açın. (Klasör içerisinde `lib\avformat.lib`, `lib\avcodec.lib`, `lib\avutil.lib`, `lib\swscale.lib`, `lib\swresample.lib` dosyalarının bulunduğundan emin olun.)
-2. Yönetici olarak aşağıdaki komutları çalıştırıp ortam değişkenlerini kalıcı hale getirin:
-   ```bat
-   setx /M LIB "C:\ffmpeg\lib;%LIB%"
-   setx /M INCLUDE "C:\ffmpeg\include;%INCLUDE%"
-   setx /M PATH "C:\ffmpeg\bin;%PATH%"
-   ```
-3. Harman AI sanal ortamı içinde aynı değişkenleri geçici olarak tanımlayın:
-   ```bat
-   set LIB=C:\ffmpeg\lib;%LIB%
-   set INCLUDE=C:\ffmpeg\include;%INCLUDE%
-   set PATH=C:\ffmpeg\bin;%PATH%
-   ```
-4. PyAV paketini yeniden kurun:
-   ```bat
-   pip install av==10.0.0 --no-build-isolation --force-reinstall
-   ```
-   Derleme aşaması yine başarısız olursa `pip install av --only-binary :all:` komutunu deneyin.
-5. Yüklemenin doğrulandığını kontrol edin:
-   ```bat
-   python -m av --version
-   ```
-   Çıktı aşağıdaki örneğe benzer olmalıdır:
-   ```
-   PyAV 10.0.0; FFmpeg 6.0
-   ```
+1. FFmpeg geliştirici paketi indirilir ve `C:\ffmpeg` dizinine açılır.
+2. `LIB`, `INCLUDE` ve `PATH` ortam değişkenleri aktif oturum boyunca `C:\ffmpeg` altındaki klasörlere yönlendirilir.
+3. Ardından betik, PyAV'ı önceden derlenmiş (wheel) paketler üzerinden yüklemek için `scripts\windows\install_pyav.py` komutunu çalıştırır. Script önce PyAV sürümünü GitHub yayınlarından indirir; bağlantı başarısız olursa `pip install --only-binary=av av==10.0.0` komutuna geri döner.
+4. Kurulum sonunda `python -c "import av; print(av.__version__)"` komutuyla PyAV'ın kullanılabilir olduğundan emin olabilirsiniz. Dilerseniz `python -m av --version` diyerek FFmpeg sürüm bilgisini doğrulayın.
 
-`windows_setup.bat` betiği `C:\ffmpeg\lib\avformat.lib` dosyasını bulduğunda kurulum süresi boyunca gerekli `LIB`, `INCLUDE` ve `PATH` değişkenlerini otomatik olarak ayarlar; klasör bulunamazsa nasıl kurulacağını belirten bir uyarı üretir.
+Tüm adımlar betik içinde otomatikleştiği için `LNK1181` hatasıyla karşılaşmadan kurulumu tamamlayabilirsiniz. Manuel indirme yapmak istiyorsanız yine de `scripts\windows\setup_ffmpeg.py` betiğini referans alarak alternatif bir FFmpeg kaynağı belirleyebilirsiniz.
 
 ## Kullanım
 

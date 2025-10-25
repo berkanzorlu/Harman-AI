@@ -32,13 +32,20 @@ if errorlevel 1 (
 )
 
 set "FFMPEG_ROOT=C:\ffmpeg"
+echo [BILGI] FFmpeg gelistirici paketleri denetleniyor...
+python scripts\windows\setup_ffmpeg.py
+if errorlevel 1 (
+    echo [HATA] FFmpeg gelistirici kutuphaneleri indirilemedi veya yuklenemedi.
+    exit /b 1
+)
+
 if exist "%FFMPEG_ROOT%\lib\avformat.lib" (
     echo [BILGI] FFmpeg gelistirici kitapliklari bulundu. Derleme icin ortam degiskenleri ayarlaniyor.
     set "LIB=%FFMPEG_ROOT%\lib;%LIB%"
     set "INCLUDE=%FFMPEG_ROOT%\include;%INCLUDE%"
     set "PATH=%FFMPEG_ROOT%\bin;%PATH%"
 ) else (
-    echo [UYARI] FFmpeg gelistirici kutuphaneleri bulunamadi. PyAV kurulumu icin https://www.gyan.dev/ffmpeg/builds/ adresinden 'ffmpeg-git-full' paketini indirip C:\ffmpeg altina acin.
+    echo [UYARI] FFmpeg gelistirici kutuphaneleri hala bulunamiyor. Lutfen internet baglantinizi kontrol edin.
 )
 
 echo [BILGI] pip guncelleniyor...
@@ -50,6 +57,21 @@ if errorlevel 1 (
     echo [HATA] Bagimliliklar yuklenirken hata olustu.
     exit /b 1
 )
+
+echo [BILGI] PyAV kurulumu kontrol ediliyor...
+python scripts\windows\install_pyav.py
+if errorlevel 1 (
+    echo [HATA] PyAV otomatik kurulumunda sorun olustu.
+    exit /b 1
+)
+
+echo [BILGI] PyAV ve FFmpeg surumu dogrulaniyor...
+python -m av --version
+if errorlevel 1 (
+    echo [HATA] PyAV surumu okunamadi.
+    exit /b 1
+)
+echo ✅ FFmpeg ve PyAV kurulumu basariyla tamamlandi.
 
 if not exist "C:\harman" (
     echo [BILGI] C:\harman dizini olusturuluyor...
