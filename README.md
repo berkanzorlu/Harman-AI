@@ -19,11 +19,11 @@ Harman AI Supreme is a modular desktop automation assistant combining vision, sp
 
 ## Quick Start
 1. Ensure Python 3.10+ is installed.
-2. Create a virtual environment and install dependencies once they are defined in future iterations.
-3. Run the smoke tests:
+2. Run the helper script which creates a `.venv`, installs dependencies (when `requirements.txt` is populated), and executes smoke tests:
    ```bash
-   pytest
+   ./scripts/setup_and_run.sh
    ```
+   > Windows users can execute the script from Git Bash or WSL. Native PowerShell support will be added in a future update.
 
 ## Building Executables
 - **Python Core**: Package using PyInstaller or Nuitka targeting `harman_core.exe`.
