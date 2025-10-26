@@ -1,44 +1,62 @@
-# Harman AI Supreme Scaffold
+# Harman AI Supreme İskeleti
 
-## Overview
-Harman AI Supreme is a modular desktop automation assistant combining vision, speech, automation, memory, and learning subsystems. This repository provides a production-oriented scaffold with starter implementations for each module described in the system architecture.
+## Genel Bakış
+Harman AI Supreme, masaüstü otomasyonunu görüş, konuşma, otomasyon, bellek ve öğrenme
+alt sistemleriyle bir araya getiren modüler bir asistandır. Bu depo, üretim odaklı
+bir başlangıç noktası olarak her modül için çalıştırılabilir örnek kodlar ve klasör
+yapısı sunar.
 
-## Repository Structure
-- `core/` — Orchestration, planning, LLM integration, and reusable routines.
-- `vision/` — Screen capture, OCR, UI detection, and translation helpers.
-- `automation/` — Input control, macro recording, and application adapters.
-- `speech/` — Speech-to-text, text-to-speech, and audio routing utilities.
-- `video/` — Screen capture, transcription alignment, scene analysis, and QA.
-- `memory/` — Vector storage, SQLite metadata, and retrieval-augmented interface.
-- `learning/` — Experience logging, research agent, sandbox training, policy updates.
-- `security/` — Permission policies, authentication gate, sandbox runner, audit logging.
-- `system_agent/` — C++ Windows service communicating via gRPC schemas in `schemas/`.
-- `ui/` — WPF C# components for desktop interface and permission dialogs.
-- `updater/` — Version checking, module downloads, and license management.
-- `tests/` — Basic smoke tests ensuring modules import successfully.
+## Depo Yapısı
+- `core/` — Orkestrasyon, görev planlama, LLM entegrasyonu ve tekrar kullanılabilir rutinler.
+- `vision/` — Ekran yakalama, OCR, arayüz tespiti ve çeviri yardımcıları.
+- `automation/` — Girdi kontrolü, makro kaydı ve uygulama adaptörleri.
+- `speech/` — Konuşmadan metne, metinden konuşmaya ve ses yönlendirme araçları.
+- `video/` — Ekran kaydı, transkripsiyon hizalama, sahne analizi ve Soru-Cevap.
+- `memory/` — Vektör depolama, SQLite meta verileri ve RAG arayüzü.
+- `learning/` — Deneyim kaydı, araştırma ajanı, sandbox eğitimi ve politika güncellemeleri.
+- `security/` — Yetki politikaları, kimlik doğrulama kapısı, sandbox yürütme, denetim kayıtları.
+- `system_agent/` — gRPC üzerinden iletişim kuran C++ Windows servisi (şemalar `schemas/` altında).
+- `ui/` — Masaüstü arayüzü ve izin diyalogları için WPF bileşenleri.
+- `updater/` — Sürüm kontrolü, modül indirme ve lisans yönetimi.
+- `tests/` — Temel smoke testleri.
 
-## Quick Start
-1. Ensure Python 3.10+ is installed.
-2. Run the helper script which creates a `.venv`, installs dependencies (when `requirements.txt` is populated), and executes smoke tests:
+## Hızlı Başlangıç
+### Windows (PowerShell)
+1. Python 3.10+ kurulu olduğundan emin olun ve Depo köküne gidin.
+2. PowerShell'de aşağıdaki komutu çalıştırın:
+   ```powershell
+   ./scripts/setup_and_run.ps1
+   ```
+   > İsteğe bağlı olarak `-PythonExecutable` parametresi ile farklı bir Python yolu belirtebilirsiniz.
+
+### macOS / Linux (Bash)
+1. Python 3.10+ sürümünü kullanın.
+2. Yardımcı betiği çalıştırın:
    ```bash
    ./scripts/setup_and_run.sh
    ```
-   > Windows users can execute the script from Git Bash or WSL. Native PowerShell support will be added in a future update.
 
-## Building Executables
-- **Python Core**: Package using PyInstaller or Nuitka targeting `harman_core.exe`.
-- **C# UI**: Build WPF projects with .NET 8 in Visual Studio.
-- **C++ Service**: Compile `system_agent/AgentService.cpp` with MSVC and integrate gRPC bindings generated from `schemas/agent_service.proto`.
-- **Installer**: Bundle components with Inno Setup to produce `HarmanAI_Setup.exe`. Include auto-updater leveraging the `updater/` package.
+Her iki betik de `.venv` klasöründe sanal ortam oluşturur, `requirements.txt`
+varsa bağımlılıkları yükler ve smoke testlerini (`pytest`) çalıştırır.
 
-## Development Notes
-- Follow PEP8 for Python, C++17 for C++, and .NET 8 guidelines for C#.
-- Add docstrings and detailed comments when expanding modules.
-- Replace stub logic with real integrations for OCR, speech models, automation hooks, and security controls.
+## Yürütülebilir Paketleme
+- **Python Çekirdeği**: `harman_core.exe` için PyInstaller veya Nuitka kullanın.
+- **C# Arayüzü**: .NET 8 ve Visual Studio ile WPF projelerini derleyin.
+- **C++ Servisi**: `system_agent/AgentService.cpp` dosyasını MSVC ile derleyin ve
+  `schemas/agent_service.proto` tanımından üretilen gRPC bağlarını ekleyin.
+- **Yükleyici**: `updater/installer.iss` betiğini Inno Setup ile çalıştırarak
+  bileşenleri `HarmanAI_Setup.exe` içinde paketleyin.
 
-## Future Enhancements
-- Implement RAG workflows, reinforcement learning for planning, and advanced video intelligence.
-- Expand automated tests, CI workflows, and telemetry instrumentation.
+## Geliştirme Notları
+- Python tarafında PEP 8, C++ tarafında C++17 ve C# tarafında .NET 8 yönergelerine uyun.
+- Modülleri genişletirken docstring'ler ve açıklayıcı yorumlar ekleyin.
+- OCR, konuşma modelleri, otomasyon kancaları ve güvenlik kontrolleri için gerçek
+  entegrasyonlar ile yer tutucuları zamanla değiştirin.
 
-## License
-This project is provided under the terms of the included `LICENSE` file.
+## Gelecek Çalışmalar
+- RAG iş akışlarını, planlama için pekiştirmeli öğrenmeyi ve gelişmiş video zekasını
+  uygulayın.
+- Otomatik test kapsamını, CI hatlarını ve telemetriyi genişletin.
+
+## Lisans
+Bu proje, ekli `LICENSE` dosyasında belirtilen koşullar altında sunulmaktadır.
