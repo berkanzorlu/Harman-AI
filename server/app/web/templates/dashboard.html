@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section" id="overview">
+    <h2>Genel Durum</h2>
+    <div class="grid stats">
+        <div class="card">
+            <span class="label">Toplam Kullanıcı</span>
+            <span class="value">{{ data.stats.total_users }}</span>
+        </div>
+        <div class="card">
+            <span class="label">Aktif Lisans</span>
+            <span class="value">{{ data.stats.active_licenses }}</span>
+        </div>
+        <div class="card">
+            <span class="label">Hafıza Kaydı</span>
+            <span class="value">{{ data.stats.memory_items }}</span>
+        </div>
+        <div class="card">
+            <span class="label">Son Günlükler</span>
+            <span class="value">{{ data.stats.recent_events }}</span>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="licenses">
+    <div class="section-header">
+        <h2>Lisanslama</h2>
+        <p>Uygulanan lisans anahtarlarını ve durumlarını yönetin.</p>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Anahtar</th>
+                    <th>Durum</th>
+                    <th>Atanan Kullanıcı</th>
+                    <th>Cihaz Limiti</th>
+                    <th>Son İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for license in data.licenses %}
+                <tr>
+                    <td class="mono">{{ license.key }}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('update_license', license_id=license.id) }}" class="inline">
+                            <select name="status_value">
+                                {% for option in ['active', 'trial', 'revoked', 'expired'] %}
+                                <option value="{{ option }}" {% if license.status.value == option %}selected{% endif %}>{{ option|upper }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="ghost">Güncelle</button>
+                        </form>
+                    </td>
+                    <td>{{ license.user.display_name or license.user.email if license.user else '—' }}</td>
+                    <td>{{ license.max_devices }}</td>
+                    <td>{{ license.updated_at.strftime('%d.%m.%Y %H:%M') if license.updated_at else '—' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Kayıt bulunamadı.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="section" id="users">
+    <div class="section-header">
+        <h2>Kullanıcılar</h2>
+        <p>Self update izinleri ve yönetim özelliklerini yapılandırın.</p>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Ad</th>
+                    <th>E-posta</th>
+                    <th>Admin</th>
+                    <th>Self Update</th>
+                    <th>Oluşturma</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in data.users %}
+                <tr>
+                    <td>{{ user.display_name or '—' }}</td>
+                    <td class="mono">{{ user.email }}</td>
+                    <td>{% if user.is_admin %}<span class="badge">ADMIN</span>{% else %}—{% endif %}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('toggle_self_update', user_id=user.id) }}" class="inline">
+                            <input type="hidden" name="allow" value="{{ 'false' if user.allow_self_update else 'true' }}" />
+                            {% if user.allow_self_update %}
+                                <button type="submit" class="primary small">Devre Dışı Bırak</button>
+                            {% else %}
+                                <button type="submit" class="outline small">Aktifleştir</button>
+                            {% endif %}
+                        </form>
+                    </td>
+                    <td>{{ user.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Kayıt bulunamadı.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="section" id="memory">
+    <div class="section-header">
+        <h2>Hafıza Öğeleri</h2>
+        <p>En son öğrenilen bilgiler ve saklanan komut dizileri.</p>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Scope</th>
+                    <th>Anahtar</th>
+                    <th>Etiketler</th>
+                    <th>Kaynak</th>
+                    <th>İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in data.memories %}
+                <tr>
+                    <td>{{ item.scope.value }}</td>
+                    <td class="mono">{{ item.key }}</td>
+                    <td>{{ ', '.join(item.tags or []) }}</td>
+                    <td>{{ item.source.value }}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('delete_memory_item', item_id=item.id) }}" class="inline">
+                            <button type="submit" class="ghost">Sil</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Kayıt bulunamadı.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="section" id="events">
+    <div class="section-header">
+        <h2>Son Günlükler</h2>
+        <p>Önemli olaylar ve hata notları.</p>
+    </div>
+    <ul class="event-list">
+        {% for event in data.events %}
+        <li>
+            <span class="event-time">{{ event.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
+            <span class="event-type">{{ event.type }}</span>
+            <pre>{{ event.payload | tojson(indent=2, ensure_ascii=False) }}</pre>
+        </li>
+        {% else %}
+        <li class="empty">Kayıt bulunamadı.</li>
+        {% endfor %}
+    </ul>
+</section>
+{% endblock %}
