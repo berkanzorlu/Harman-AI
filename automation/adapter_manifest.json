@@ -1,0 +1,20 @@
+{
+    "$schema": "https://example.com/harman-ai/adapter-manifest.schema.json",
+    "version": "1.0.0",
+    "adapters": [
+        {
+            "name": "Excel",
+            "description": "Automates spreadsheet operations via COM interface.",
+            "capabilities": {
+                "open_document": {
+                    "parameters": ["path"],
+                    "description": "Open an Excel workbook by file path."
+                },
+                "perform_action": {
+                    "parameters": ["action", "parameters"],
+                    "description": "Perform a named action such as set_cell or insert_chart."
+                }
+            }
+        }
+    ]
+}
