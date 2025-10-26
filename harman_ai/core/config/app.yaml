@@ -1,0 +1,15 @@
+# Harman AI Supreme configuration template
+voice:
+  wake_word: "Harman"
+  tone: "Tanja Adelina"
+  language: "tr"
+  barge_in: true
+speech_to_text:
+  model: "small-int8"
+  force_cleaning: true
+learning:
+  enabled: true
+  knowledge_path: "C:/harman/knowledge.json"
+ui:
+  theme: "dark"
+  mode: "command_center"
