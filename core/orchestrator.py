@@ -100,10 +100,10 @@ def _format_plan(plan: List[Any]) -> str:
     return "\n".join(lines)
 
 
-def run_cli() -> None:
+def run_cli(orchestrator: Optional[Orchestrator] = None) -> None:
     """Start a blocking CLI loop that keeps the packaged executable open."""
 
-    orchestrator = bootstrap_demo_orchestrator()
+    orchestrator = orchestrator or bootstrap_demo_orchestrator()
     print("Harman AI Supreme demo arayüzüne hoş geldiniz!", flush=True)
     print("Çıkmak için 'exit' veya 'quit' yazabilirsiniz.", flush=True)
 
@@ -140,6 +140,19 @@ def run_cli() -> None:
         print("\n", flush=True)
 
 
+def run_gui(enable_voice: bool = True) -> None:
+    """Launch the tkinter-based GUI demo application."""
+
+    try:
+        from core.gui_app import HarmanAIGUIApplication
+    except ImportError as exc:  # pragma: no cover - guard optional GUI deps
+        raise RuntimeError("GUI bileşenleri içe aktarılırken hata oluştu") from exc
+
+    orchestrator = bootstrap_demo_orchestrator()
+    app = HarmanAIGUIApplication(orchestrator=orchestrator, enable_voice=enable_voice)
+    app.run()
+
+
 if __name__ == "__main__":
     run_cli()
 
@@ -149,4 +162,5 @@ __all__ = [
     "Orchestrator",
     "OrchestrationContext",
     "run_cli",
+    "run_gui",
 ]

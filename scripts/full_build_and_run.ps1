@@ -8,7 +8,7 @@ TODOs:
 [CmdletBinding()]
 param(
     [string]$PythonExecutable = "python",
-    [string]$EntryScript = "core/orchestrator.py",
+    [string]$EntryScript = "main.py",
     [string]$SolutionPath = "ui/HarmanAISupreme.sln",
     [string]$CppProjectPath = "system_agent/AgentService.vcxproj",
     [string]$ProtoFile = "schemas/agent_service.proto",

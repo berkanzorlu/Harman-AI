@@ -21,6 +21,18 @@ yapısı sunar.
 - `tests/` — Temel smoke testleri.
 
 ## Hızlı Başlangıç
+### GUI'yi Başlatma
+1. Python 3.10+ kurulu olduğundan emin olun ve depo kök dizininde bulunun.
+2. (İsteğe bağlı) Sesli asistan için `sounddevice`, `pyttsx3` ve `speechrecognition`
+   paketlerini `pip install sounddevice pyttsx3 SpeechRecognition` komutuyla kurun.
+3. Aşağıdaki komutla demo arayüzünü açın:
+   ```bash
+   python main.py
+   ```
+4. Komut satırı modunda çalıştırmak isterseniz `python main.py --cli` kullanın.
+
+> `--mute-voice` parametresi, GUI açıkken TTS çıkışını susturur.
+
 ### Windows (PowerShell)
 1. Python 3.10+ kurulu olduğundan emin olun ve Depo köküne gidin.
 2. PowerShell'de aşağıdaki komutu çalıştırın:
@@ -53,7 +65,7 @@ gerçekleştirmek için hazırlandı. Betik aşağıdaki işleri sırasıyla yü
 
 1. `.venv` altında sanal ortam oluşturur, `requirements.txt` dosyası mevcutsa Python
    bağımlılıklarını yükler ve smoke testlerini çalıştırır.
-2. PyInstaller aracılığıyla `harman_core.exe` çıktısını üretmeye çalışır.
+2. PyInstaller aracılığıyla `main.py` giriş noktasından `harman_core.exe` çıktısını üretmeye çalışır.
 3. `schemas/agent_service.proto` dosyasından C++ ve C# gRPC bağlarını üretir.
 4. `ui/HarmanAISupreme.sln` ve `system_agent/AgentService.vcxproj` dosyaları mevcutsa
    MSBuild ile derler.
