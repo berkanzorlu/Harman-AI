@@ -83,7 +83,7 @@ def login_submit(
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
-    token = create_access_token({"sub": user.id})
+    token = create_access_token({"sub": str(user.id)})
     redirect = RedirectResponse(url="/admin", status_code=status.HTTP_303_SEE_OTHER)
     redirect.set_cookie(
         ADMIN_COOKIE,
