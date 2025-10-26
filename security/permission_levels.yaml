@@ -1,0 +1,16 @@
+levels:
+  - id: 0
+    name: read-only
+    description: "View-only operations with no state changes."
+  - id: 1
+    name: basic
+    description: "Allows simple automations requiring minimal access."
+  - id: 2
+    name: elevated
+    description: "Allows file modifications and application control."
+  - id: 3
+    name: privileged
+    description: "Allows registry edits and system configuration."
+  - id: 4
+    name: root
+    description: "Full administrative control requiring explicit consent."

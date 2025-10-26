@@ -1,0 +1,10 @@
+{
+    "adapters": [
+        {
+            "name": "Excel",
+            "module": "automation.app_adapter_base",
+            "class": "ExcelAdapter",
+            "capabilities": ["open_document", "perform_action"]
+        }
+    ]
+}
