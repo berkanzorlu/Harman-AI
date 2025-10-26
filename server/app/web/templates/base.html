@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ title or "Harman AI Developer" }}</title>
+    <link rel="stylesheet" href="{{ url_for('admin-static', path='css/portal.css') }}" />
+</head>
+<body>
+    <header class="portal-header">
+        <div class="portal-brand">
+            <span class="portal-logo">H</span>
+            <div>
+                <h1>Harman AI Supreme</h1>
+                <p class="subtitle">Geliştirici Kontrol Paneli</p>
+            </div>
+        </div>
+        <div class="portal-admin">
+            <span class="admin-name">{{ admin.display_name or admin.email }}</span>
+            <form method="post" action="{{ url_for('logout') }}">
+                <button type="submit" class="ghost">Çıkış</button>
+            </form>
+        </div>
+    </header>
+    <div class="portal-layout">
+        <nav class="portal-sidebar">
+            <a href="{{ url_for('dashboard') }}" class="nav-item {% if active == 'dashboard' %}active{% endif %}">
+                <span>Özet</span>
+            </a>
+            <a href="#licenses" class="nav-item">Lisanslama</a>
+            <a href="#users" class="nav-item">Kullanıcılar</a>
+            <a href="#memory" class="nav-item">Hafıza</a>
+            <a href="#events" class="nav-item">Günlükler</a>
+        </nav>
+        <main class="portal-content">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</body>
+</html>
