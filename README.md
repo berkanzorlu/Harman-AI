@@ -47,6 +47,32 @@ varsa bağımlılıkları yükler ve smoke testlerini (`pytest`) çalıştırır
 - **Yükleyici**: `updater/installer.iss` betiğini Inno Setup ile çalıştırarak
   bileşenleri `HarmanAI_Setup.exe` içinde paketleyin.
 
+### Tek Komutla Paketleme ve Çalıştırma
+`scripts/full_build_and_run.ps1` betiği, yukarıdaki adımları Windows üzerinde tek seferde
+gerçekleştirmek için hazırlandı. Betik aşağıdaki işleri sırasıyla yürütür:
+
+1. `.venv` altında sanal ortam oluşturur, `requirements.txt` dosyası mevcutsa Python
+   bağımlılıklarını yükler ve smoke testlerini çalıştırır.
+2. PyInstaller aracılığıyla `harman_core.exe` çıktısını üretmeye çalışır.
+3. `schemas/agent_service.proto` dosyasından C++ ve C# gRPC bağlarını üretir.
+4. `ui/HarmanAISupreme.sln` ve `system_agent/AgentService.vcxproj` dosyaları mevcutsa
+   MSBuild ile derler.
+5. Inno Setup (ISCC) ile `HarmanAI_Setup.exe` yükleyicisini paketler.
+6. `-LaunchAfterBuild` parametresi verilirse oluşan yürütülebilir veya yükleyiciyi çalıştırır.
+
+> Not: Betik, araçlar (PyInstaller, protoc, MSBuild, ISCC) bulunamadığında veya dosya
+> yolları henüz oluşturulmadığında süreci durdurmak yerine uyarı verip ilgili adımı atlar.
+> Gerçek projeye entegrasyon sırasında çözüm ve proje yollarını güncellediğinizden emin olun.
+
+Çalıştırmak için PowerShell'de depo kökünden şu komutu kullanabilirsiniz:
+
+```powershell
+./scripts/full_build_and_run.ps1 -LaunchAfterBuild
+```
+
+İhtiyaç halinde Python yolu ve çözüm dosyaları gibi parametreleri özelleştirebilirsiniz. Tüm
+parametreler için `Get-Help ./scripts/full_build_and_run.ps1 -Detailed` komutunu inceleyin.
+
 ## Geliştirme Notları
 - Python tarafında PEP 8, C++ tarafında C++17 ve C# tarafında .NET 8 yönergelerine uyun.
 - Modülleri genişletirken docstring'ler ve açıklayıcı yorumlar ekleyin.
