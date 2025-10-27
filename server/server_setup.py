@@ -41,6 +41,10 @@ BASE_DIR = Path(__file__).resolve().parent
 ROOT_DIR = BASE_DIR  # script is located under ``server/``
 LOG_FILE = BASE_DIR / "setup.log"
 
+# Ensure the server package can be imported regardless of the caller's CWD.
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
 console = Console()
 colorama_init()  # enable ANSI colouring on Windows terminals
 
@@ -73,6 +77,7 @@ def run_subprocess(command: List[str], *, check: bool = True, **kwargs) -> subpr
     """Execute a command while logging the invocation."""
 
     logging.info("Running command: %s", " ".join(command))
+    kwargs.setdefault("cwd", str(ROOT_DIR))
     return subprocess.run(command, check=check, **kwargs)
 
 
@@ -151,7 +156,7 @@ def install_dependencies(requirements: Dict[str, str]) -> None:
     req_path = ROOT_DIR / "requirements.txt"
     log_and_print(f"🗂 Updating {req_path.name}...", Fore.CYAN)
     with req_path.open("w", encoding="utf-8") as handle:
-        freeze = subprocess.check_output([sys.executable, "-m", "pip", "freeze"])
+        freeze = subprocess.check_output([sys.executable, "-m", "pip", "freeze"], cwd=str(ROOT_DIR))
         handle.write(freeze.decode("utf-8"))
 
 

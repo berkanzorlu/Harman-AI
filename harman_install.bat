@@ -31,11 +31,20 @@ if not exist "%VENV_DIR%\Scripts\python.exe" (
     echo [BILGI] Var olan sanal ortam kullanilacak.
 )
 
-call "%VENV_DIR%\Scripts\activate"
+set "ACTIVATE_CMD=%VENV_DIR%\Scripts\activate.bat"
+
+if not exist "%ACTIVATE_CMD%" (
+    echo [HATA] Sanal ortam aktivasyon betigi bulunamadi (%ACTIVATE_CMD%).
+    exit /b 1
+)
+
+call "%ACTIVATE_CMD%"
 if errorlevel 1 (
     echo [HATA] Sanal ortam etkinlestirilemedi.
     exit /b 1
 )
+
+set "PYTHON_CMD=python"
 
 echo [BILGI] FFmpeg ikilileri denetleniyor...
 python scripts\windows\setup_ffmpeg.py
@@ -50,11 +59,11 @@ if exist "%FFMPEG_ROOT%\bin\ffmpeg.exe" (
 )
 
 echo [BILGI] pip guncelleniyor...
-python -m pip install --upgrade pip >nul
+%PYTHON_CMD% -m pip install --upgrade pip >nul
 
 if not defined CUDA_TOOLKIT (
     echo [BILGI] CUDA 11.8 uyumlu PyTorch kuruluyor...
-    pip install torch==2.1.0+cu118 --index-url https://download.pytorch.org/whl/cu118
+    %PYTHON_CMD% -m pip install torch==2.1.0+cu118 --index-url https://download.pytorch.org/whl/cu118
     if errorlevel 1 (
         echo [UYARI] PyTorch kurulumu basarisiz. Lutfen CUDA kurulumunuzu dogrulayin.
     ) else (
@@ -63,7 +72,7 @@ if not defined CUDA_TOOLKIT (
 )
 
 echo [BILGI] Harman AI bagimliliklari yukleniyor...
-pip install -r requirements.txt
+%PYTHON_CMD% -m pip install -r requirements.txt
 if errorlevel 1 (
     echo [HATA] Bagimlilik kurulumu basarisiz oldu.
     exit /b 1
