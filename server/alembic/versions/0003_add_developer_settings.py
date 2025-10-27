@@ -8,8 +8,8 @@ from alembic import op
 import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
-revision = "0003_add_developer_settings"
-down_revision = "0002_add_allow_self_update"
+revision = "0003"
+down_revision = "0002"
 branch_labels = None
 depends_on = None
 

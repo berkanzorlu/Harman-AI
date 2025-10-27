@@ -257,8 +257,9 @@ def run_migrations(database_url: str) -> None:
     # Fallback to SQLAlchemy metadata creation.
     os.environ.setdefault("DATABASE_URL", database_url)
     try:
-        from app.db.base import Base
         from app.db.session import engine
+        from app import models  # noqa: F401 - ensure model registration
+        from app.models.base import Base
 
         Base.metadata.create_all(bind=engine)
         log_and_print("✅ Tables created via SQLAlchemy", Fore.GREEN)

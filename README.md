@@ -59,12 +59,13 @@ Kurulum bittiğinde komut satırında “✅ Kurulum tamamlandı” mesajını g
    - **[2] Sesli asistan + Harman Cloud API** – arka planda FastAPI sunucusunu (uvicorn) başlatır ve ardından sesli mod açılır.
    - **[3] Sesli asistan + Masaüstü Paneli + Harman Cloud API** – geliştirici portalı ve CustomTkinter paneli ayrı pencerelerde açılır, sesli döngü terminalde devam eder.
    - **[4] Yalnızca masaüstü paneli** – CustomTkinter paneli tek başına başlar.
+   - **[5] Harman Cloud API kurulumu** – aynı terminalde etkileşimli `server_setup.py` sihirbazını çalıştırır.
 
 Betiğin başında GPU durumu özetlenir. API ve panel yeni komut istemi pencerelerinde açılır; ana pencere sesli döngüye ayrılır. Çıkmak için `Ctrl+C` kullanabilirsiniz.
 
 ## 3. Geliştirici Portalı ve Lisans Yönetimi
 
-Kurulum sırasında `server/server_setup.py` çalıştırmadıysanız, daha sonra manuel olarak şu komutla devreye alabilirsiniz:
+Kurulum sırasında `server/server_setup.py` çalıştırmadıysanız, menüdeki **[5]** seçeneğini kullanabilir veya aşağıdaki komutlarla elle devreye alabilirsiniz:
 
 ```bat
 cd server
