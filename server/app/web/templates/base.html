@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ page_title or "Harman AI Supreme - Geliştirici Portalı" }}</title>
+    <link rel="stylesheet" href="{{ url_for('admin-static', path='css/portal.css') }}" />
+</head>
+<body>
+    <header class="portal-header">
+        <div class="portal-brand">
+            <span class="portal-logo">H</span>
+            <div>
+                <h1>Harman AI Supreme</h1>
+                <p class="subtitle">Geliştirici Kontrol Merkezi</p>
+            </div>
+        </div>
+        <div class="portal-admin">
+            <div class="status-pill">{{ admin.display_name or admin.email }}</div>
+            <form method="post" action="{{ url_for('logout') }}">
+                <button type="submit" class="ghost">Çıkış</button>
+            </form>
+        </div>
+    </header>
+    <div class="portal-layout">
+        <nav class="portal-sidebar">
+            <a href="{{ url_for('dashboard') }}" class="nav-item {% if active == 'dashboard' %}active{% endif %}">
+                <span>Genel Bakış</span>
+            </a>
+            <a href="{{ url_for('licenses') }}" class="nav-item {% if active == 'licenses' %}active{% endif %}">
+                <span>Lisanslama</span>
+            </a>
+            <a href="{{ url_for('users') }}" class="nav-item {% if active == 'users' %}active{% endif %}">
+                <span>Kullanıcılar</span>
+            </a>
+            <a href="{{ url_for('memory') }}" class="nav-item {% if active == 'memory' %}active{% endif %}">
+                <span>Hafıza</span>
+            </a>
+            <a href="{{ url_for('events') }}" class="nav-item {% if active == 'events' %}active{% endif %}">
+                <span>Günlükler</span>
+            </a>
+            <a href="{{ url_for('developer_settings') }}" class="nav-item {% if active == 'settings' %}active{% endif %}">
+                <span>Geliştirici Ayarları</span>
+            </a>
+        </nav>
+        <main class="portal-content">
+            {% set error_code = request.query_params.get('error') %}
+            {% if error_code %}
+                {% if error_code == 'status' %}
+                    {% set error_message = 'Geçersiz lisans durumu seçildi.' %}
+                {% elif error_code == 'expires' %}
+                    {% set error_message = 'Süre değeri sayısal olmalıdır.' %}
+                {% elif error_code == 'missing' %}
+                    {% set error_message = 'Kayıt bulunamadı.' %}
+                {% elif error_code == 'invalid_json' %}
+                    {% set error_message = 'JSON formatı hatalı, lütfen düzeltin.' %}
+                {% elif error_code == 'device_limit' %}
+                    {% set error_message = 'Cihaz limiti sayısal olmalıdır ve 1\'den küçük olamaz.' %}
+                {% else %}
+                    {% set error_message = error_code %}
+                {% endif %}
+                <div class="alert error">⚠️ {{ error_message }}</div>
+            {% elif request.query_params.get('updated') %}
+                <div class="alert success">✅ Güncellendi.</div>
+            {% elif request.query_params.get('created') %}
+                <div class="alert success">✅ Kayıt oluşturuldu.</div>
+            {% elif request.query_params.get('deleted') %}
+                <div class="alert warning">🗑️ Kayıt silindi.</div>
+            {% endif %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</body>
+</html>
