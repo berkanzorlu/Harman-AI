@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+    <div class="section-header">
+        <h2>Genel Durum</h2>
+        <p class="muted">Sistem özetini ve kritik göstergeleri takip edin.</p>
+    </div>
+    <div class="grid stats">
+        <div class="card">
+            <span class="label">Toplam Kullanıcı</span>
+            <span class="value">{{ data.stats.total_users }}</span>
+        </div>
+        <div class="card">
+            <span class="label">Aktif Lisans</span>
+            <span class="value">{{ data.stats.active_licenses }}</span>
+        </div>
+        <div class="card">
+            <span class="label">Deneme Lisansı</span>
+            <span class="value">{{ data.stats.trial_licenses }}</span>
+        </div>
+        <div class="card">
+            <span class="label">Hafıza Kaydı</span>
+            <span class="value">{{ data.stats.memory_items }}</span>
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-header">
+        <h2>Hızlı Erişim</h2>
+        <p class="muted">En sık kullanılan yönetim modüllerine göz atın.</p>
+    </div>
+    <div class="grid stats">
+        <a class="card link" href="{{ url_for('licenses') }}">
+            <span class="label">Lisanslama</span>
+            <span class="value">{{ data.stats.active_licenses }}</span>
+            <span class="muted">Aktif anahtar</span>
+        </a>
+        <a class="card link" href="{{ url_for('users') }}">
+            <span class="label">Kullanıcılar</span>
+            <span class="value">{{ data.stats.total_users }}</span>
+            <span class="muted">Toplam kayıt</span>
+        </a>
+        <a class="card link" href="{{ url_for('memory') }}">
+            <span class="label">Hafıza</span>
+            <span class="value">{{ data.stats.memory_items }}</span>
+            <span class="muted">Bilgi öğesi</span>
+        </a>
+        <a class="card link" href="{{ url_for('developer_settings') }}">
+            <span class="label">Geliştirici Ayarları</span>
+            <span class="value">⚙️</span>
+            <span class="muted">Bakım, yasaklı içerik</span>
+        </a>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-header">
+        <h2>Son Kullanıcılar</h2>
+        <p class="muted">Son eklenen kullanıcı hesapları.</p>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Ad</th>
+                    <th>E-posta</th>
+                    <th>Admin</th>
+                    <th>Oluşturma</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in data.users %}
+                <tr>
+                    <td>{{ user.display_name or '—' }}</td>
+                    <td class="mono">{{ user.email }}</td>
+                    <td>{% if user.is_admin %}<span class="badge">ADMIN</span>{% else %}—{% endif %}</td>
+                    <td>{{ user.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="empty">Kayıt bulunamadı.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-header">
+        <h2>Son Lisans İşlemleri</h2>
+        <p class="muted">Güncellenen anahtarlar ve durumları.</p>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Anahtar</th>
+                    <th>Durum</th>
+                    <th>Kullanıcı</th>
+                    <th>Son Güncelleme</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for license in data.licenses %}
+                <tr>
+                    <td class="mono">{{ license.key }}</td>
+                    <td><span class="badge">{{ license.status.value|upper }}</span></td>
+                    <td>{{ license.user.display_name or license.user.email if license.user else '—' }}</td>
+                    <td>{{ license.updated_at.strftime('%d.%m.%Y %H:%M') if license.updated_at else '—' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="empty">Kayıt bulunamadı.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-header">
+        <h2>Aktivite Günlüğü</h2>
+        <p class="muted">Son işlemlerden kısa notlar.</p>
+    </div>
+    <ul class="event-list">
+        {% for event in data.events %}
+        <li>
+            <span class="event-time">{{ event.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
+            <span class="event-type">{{ event.type }}</span>
+            <pre>{{ event.payload | tojson(indent=2, ensure_ascii=False) }}</pre>
+        </li>
+        {% else %}
+        <li class="empty">Günlük kaydı bulunamadı.</li>
+        {% endfor %}
+    </ul>
+</section>
+{% endblock %}
