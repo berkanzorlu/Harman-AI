@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+    <div class="section-header">
+        <h2>Geliştirici Ayarları</h2>
+        <p class="muted">Bakım modu, yasaklı ifadeler ve global duyuruları buradan yönetin.</p>
+    </div>
+    <form method="post" action="{{ url_for('update_developer_settings') }}" class="card">
+        <div class="form-grid two">
+            <div>
+                <label>Bakım Modu</label>
+                <select name="maintenance_mode">
+                    <option value="false" {% if not settings.maintenance_mode %}selected{% endif %}>Kapalı</option>
+                    <option value="true" {% if settings.maintenance_mode %}selected{% endif %}>Açık</option>
+                </select>
+                <p class="muted">Açık olduğunda istemciler girişte bakım uyarısı alır.</p>
+            </div>
+            <div>
+                <label>Genel Duyuru</label>
+                <textarea name="announcement" class="small" placeholder="Kullanıcılara gösterilecek kısa mesaj">{{ settings.announcement or '' }}</textarea>
+            </div>
+            <div>
+                <label>Yasaklı Kelimeler (satır satır)</label>
+                <textarea name="banned_keywords" class="small">{% for word in settings.banned_keywords %}{{ word }}
+{% endfor %}</textarea>
+            </div>
+            <div>
+                <label>Yasaklı İşlemler (satır satır)</label>
+                <textarea name="banned_actions" class="small">{% for action in settings.banned_actions %}{{ action }}
+{% endfor %}</textarea>
+            </div>
+        </div>
+        <div class="muted">Son güncelleme: {{ settings.updated_at.strftime('%d.%m.%Y %H:%M') if settings.updated_at else '—' }}</div>
+        <div class="actions">
+            <button type="submit" class="primary">Ayarları Kaydet</button>
+        </div>
+    </form>
+</section>
+
+<section class="section">
+    <div class="section-header">
+        <h2>Politika Açıklaması</h2>
+        <p class="muted">Bu ayarlar Harman AI istemcilerine gerçek zamanlı olarak uygulanır.</p>
+    </div>
+    <div class="card">
+        <ul>
+            <li>Bakım modu aktif olduğunda lisanslı istemciler görev almadan önce uyarılır.</li>
+            <li>Yasaklı kelime ve işlemler istemcilerin planlama motoru tarafından reddedilir.</li>
+            <li>Genel duyuru sesi ve UI üzerinden tüm kullanıcılara gösterilir.</li>
+        </ul>
+    </div>
+</section>
+{% endblock %}
