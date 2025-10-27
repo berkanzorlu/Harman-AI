@@ -1,0 +1,48 @@
+openpyxl>=3.1
+Send2Trash>=1.8
+pyperclip>=1.8
+pyautogui>=0.9
+pywinauto>=0.6
+PyAudio>=0.2
+pycaw>=20230407
+comtypes>=1.1.14
+PyPDF2>=3.0
+pytesseract>=0.3
+pillow>=10.0
+easyocr>=1.7.1
+# Coqui TTS requires numpy==1.22.0 for Python <= 3.10
+numpy==1.22.0
+TTS==0.22.0
+transformers==4.36.2
+ctranslate2==4.4.0
+faster-whisper==1.0.3
+onnxruntime==1.17.1
+tokenizers>=0.13,<0.16
+huggingface-hub>=0.13
+av==12.2.0
+ffmpeg-python>=0.2.0  # ffmpeg-python wrapper drives media conversion helpers
+requests>=2.31
+duckduckgo-search>=5.2
+googletrans==4.0.2
+screen-brightness-control>=0.22
+sounddevice>=0.4
+webrtcvad>=2.0.10
+customtkinter>=5.2
+psutil>=5.9
+fastapi>=0.110
+uvicorn[standard]>=0.27
+SQLAlchemy>=2.0
+alembic>=1.12
+pymysql>=1.1
+pydantic-settings>=2.0  # configuration loader for server-side settings
+email-validator>=2.0
+colorama>=0.4
+rich>=13.0
+tqdm>=4.66
+psycopg2-binary>=2.9
+passlib[bcrypt]>=1.7
+bcrypt==4.0.1  # authentication backend compatibility pin
+python-jose[cryptography]>=3.3
+python-dotenv>=1.0
+Jinja2>=3.1
+python-multipart>=0.0.7
