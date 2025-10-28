@@ -1,0 +1,465 @@
+:root {
+    --bg: #0f172a;
+    --bg-alt: #111c32;
+    --card: #16213c;
+    --accent: #5b8bf7;
+    --accent-soft: rgba(91, 139, 247, 0.2);
+    --text: #e2e8f0;
+    --muted: #8fa3c2;
+    --danger: #f87171;
+    --success: #34d399;
+    --warning: #fbbf24;
+    font-family: "Segoe UI", "Inter", sans-serif;
+}
+
+body {
+    background: linear-gradient(135deg, #0f172a 0%, #1a1f3b 100%);
+    margin: 0;
+    color: var(--text);
+}
+
+.portal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.25rem 2rem;
+    background: rgba(15, 23, 42, 0.85);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+    backdrop-filter: blur(12px);
+}
+
+.portal-brand {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.portal-logo {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent);
+    color: white;
+    font-weight: 700;
+    font-size: 1.2rem;
+    box-shadow: 0 8px 24px rgba(91, 139, 247, 0.35);
+}
+
+.portal-admin {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.status-pill {
+    background: rgba(91, 139, 247, 0.18);
+    color: var(--text);
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+}
+
+.portal-admin .ghost {
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    background: transparent;
+    color: var(--text);
+    padding: 0.4rem 0.9rem;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.portal-layout {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    min-height: calc(100vh - 80px);
+}
+
+.portal-sidebar {
+    background: rgba(17, 28, 50, 0.92);
+    padding: 2rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    border-right: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+.nav-item {
+    color: var(--muted);
+    text-decoration: none;
+    padding: 0.6rem 0.9rem;
+    border-radius: 10px;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.nav-item:hover,
+.nav-item.active {
+    background: var(--accent-soft);
+    color: var(--text);
+}
+
+.portal-content {
+    padding: 2rem 3rem;
+    overflow-y: auto;
+}
+
+.alert {
+    padding: 0.85rem 1.2rem;
+    border-radius: 12px;
+    margin-bottom: 1.5rem;
+    font-weight: 500;
+    backdrop-filter: blur(10px);
+}
+
+.alert.success {
+    background: rgba(52, 211, 153, 0.12);
+    color: var(--success);
+}
+
+.alert.warning {
+    background: rgba(251, 191, 36, 0.12);
+    color: #fbbf24;
+}
+
+.alert.error {
+    background: rgba(248, 113, 113, 0.12);
+    color: var(--danger);
+}
+
+.section {
+    margin-bottom: 2.5rem;
+}
+
+.section-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin-bottom: 1rem;
+}
+
+.section-header h2 {
+    margin: 0;
+}
+
+.grid.stats {
+    display: grid;
+    gap: 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.card {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 1.5rem;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.card.link {
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card.link:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 25px 45px rgba(91, 139, 247, 0.35);
+}
+
+.card .label {
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.card .value {
+    font-size: 2rem;
+    font-weight: 600;
+}
+
+.table-wrapper {
+    background: rgba(15, 23, 42, 0.6);
+    border-radius: 16px;
+    padding: 1rem;
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+thead {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+    text-align: left;
+}
+
+tbody tr:hover {
+    background: rgba(91, 139, 247, 0.08);
+}
+
+.inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+select {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 0.3rem 0.6rem;
+}
+
+button.primary {
+    background: var(--accent);
+    border: none;
+    color: white;
+    padding: 0.45rem 0.9rem;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+button.outline {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 0.45rem 0.9rem;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.form-grid {
+    display: grid;
+    gap: 1rem;
+}
+
+.form-grid.two {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="number"],
+input[type="password"],
+textarea {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(15, 23, 42, 0.65);
+    color: var(--text);
+    resize: vertical;
+}
+
+textarea.small {
+    min-height: 90px;
+}
+
+.tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.tag {
+    background: rgba(91, 139, 247, 0.2);
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+}
+
+.actions {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.muted {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.badge {
+    display: inline-flex;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    background: rgba(91, 139, 247, 0.2);
+    color: var(--accent);
+}
+
+.badge.success {
+    background: rgba(52, 211, 153, 0.18);
+    color: var(--success);
+}
+
+.badge.warning {
+    background: rgba(251, 191, 36, 0.22);
+    color: var(--warning);
+}
+
+button.small {
+    padding: 0.35rem 0.6rem;
+    font-size: 0.85rem;
+}
+
+button.ghost {
+    background: transparent;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: var(--muted);
+    padding: 0.35rem 0.7rem;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.mono {
+    font-family: "Fira Code", "SFMono-Regular", monospace;
+    font-size: 0.85rem;
+}
+
+.empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 1.5rem 0;
+}
+
+.event-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.event-list li {
+    background: rgba(17, 28, 50, 0.7);
+    border-radius: 14px;
+    padding: 1rem 1.2rem;
+    border: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+details {
+    background: rgba(15, 23, 42, 0.65);
+    border-radius: 12px;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    margin-bottom: 0.6rem;
+}
+
+details summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 0.4rem;
+}
+
+details summary::-webkit-details-marker {
+    color: var(--accent);
+}
+
+.event-time {
+    color: var(--muted);
+    font-size: 0.8rem;
+    display: block;
+}
+
+.event-type {
+    font-weight: 600;
+    margin-right: 0.5rem;
+}
+
+pre {
+    background: rgba(15, 23, 42, 0.8);
+    padding: 0.8rem;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-size: 0.8rem;
+}
+
+.login-body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(140deg, #101936, #1f2750);
+}
+
+.login-card {
+    width: 360px;
+    background: rgba(15, 23, 42, 0.95);
+    border-radius: 20px;
+    padding: 2.5rem;
+    box-shadow: 0 30px 60px rgba(15, 23, 42, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.login-brand {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+}
+
+.login-form input {
+    background: rgba(17, 28, 50, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 10px;
+    padding: 0.6rem 0.8rem;
+    color: var(--text);
+}
+
+.login-form label {
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.form-error {
+    color: var(--danger);
+    font-size: 0.85rem;
+}
+
+button.full {
+    width: 100%;
+}
+
+@media (max-width: 960px) {
+    .portal-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .portal-sidebar {
+        flex-direction: row;
+        overflow-x: auto;
+        gap: 0.5rem;
+    }
+}
