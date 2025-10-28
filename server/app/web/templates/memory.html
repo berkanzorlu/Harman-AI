@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+    <div class="section-header">
+        <h2>Hafıza Kütüphanesi</h2>
+        <p class="muted">Asistanın öğrendiği bilgi ve rutinleri yönetin.</p>
+    </div>
+    <form method="get" action="{{ url_for('memory') }}" class="card">
+        <div class="form-grid two">
+            <div>
+                <label>Scope</label>
+                <select name="scope">
+                    {% for option in ['USER', 'GLOBAL'] %}
+                    <option value="{{ option }}" {% if scope == option %}selected{% endif %}>{{ option }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Kullanıcı</label>
+                <select name="user_id">
+                    {% for user in users %}
+                    <option value="{{ user.id }}" {% if selected_user_id == user.id %}selected{% endif %}>{{ user.display_name or user.email }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="actions">
+            <button type="submit" class="ghost">Filtrele</button>
+        </div>
+    </form>
+</section>
+
+<section class="section">
+    <div class="section-header">
+        <h2>Hafıza Öğeleri</h2>
+        <p class="muted">JSON değerlerini düzenleyebilir, etiketleri güncelleyebilirsiniz.</p>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Anahtar</th>
+                    <th>Etiketler</th>
+                    <th>Kaynak</th>
+                    <th>Son Güncelleme</th>
+                    <th>İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in memories %}
+                <tr>
+                    <td>{{ item.id }}</td>
+                    <td class="mono">{{ item.key }}</td>
+                    <td>
+                        <div class="tag-list">
+                            {% for tag in item.tags or [] %}
+                            <span class="tag">{{ tag }}</span>
+                            {% endfor %}
+                        </div>
+                    </td>
+                    <td>{{ item.source.value }}</td>
+                    <td>{{ item.updated_at.strftime('%d.%m.%Y %H:%M') if item.updated_at else '—' }}</td>
+                    <td>
+                        <details>
+                            <summary>Düzenle</summary>
+                            <form method="post" action="{{ url_for('update_memory', memory_id=item.id) }}" class="form-grid">
+                                <label>JSON Değeri</label>
+                                <textarea name="value" class="small" required>{{ item.value_json | safe }}</textarea>
+                                <label>Etiketler (virgülle)</label>
+                                <input type="text" name="tags" value="{{ ', '.join(item.tags or []) }}" />
+                                <label>Görünürlük</label>
+                                <select name="visibility">
+                                    {% for option in ['PUBLIC', 'PRIVATE'] %}
+                                    <option value="{{ option }}" {% if item.visibility.value == option %}selected{% endif %}>{{ option.title() }}</option>
+                                    {% endfor %}
+                                </select>
+                                <div class="actions">
+                                    <button type="submit" class="primary">Kaydet</button>
+                                </div>
+                            </form>
+                            <form method="post" action="{{ url_for('delete_memory', memory_id=item.id) }}" onsubmit="return confirm('Hafıza kaydını silmek istediğinize emin misiniz?');">
+                                <button type="submit" class="outline">Sil</button>
+                            </form>
+                        </details>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty">Seçili filtreye ait kayıt bulunamadı.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

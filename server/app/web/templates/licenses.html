@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+    <div class="section-header">
+        <h2>Lisans Yönetimi</h2>
+        <p class="muted">Anahtar oluşturun, atayın ve cihaz sınırlarını yönetin.</p>
+    </div>
+    <form method="post" action="{{ url_for('create_license') }}" class="card">
+        <h3>Yeni Lisans Anahtarı</h3>
+        <div class="form-grid two">
+            <div>
+                <label>Anahtar (boş bırakılırsa otomatik)</label>
+                <input type="text" name="key" placeholder="otomatik üret" />
+            </div>
+            <div>
+                <label>Durum</label>
+                <select name="status_value">
+                    {% for option in ['active', 'trial', 'revoked'] %}
+                    <option value="{{ option }}">{{ option|upper }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Atanacak Kullanıcı</label>
+                <select name="user_id">
+                    <option value="">-- Seçiniz --</option>
+                    {% for user in users %}
+                    <option value="{{ user.id }}">{{ user.display_name or user.email }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Cihaz Limiti</label>
+                <input type="number" name="max_devices" value="3" min="1" />
+            </div>
+            <div>
+                <label>Süre (gün)</label>
+                <input type="number" name="expires_in_days" placeholder="Sınırsız için boş bırakın" min="0" />
+            </div>
+            <div>
+                <label>Not</label>
+                <input type="text" name="notes" placeholder="Opsiyonel açıklama" />
+            </div>
+        </div>
+        <div class="actions">
+            <button type="submit" class="primary">Lisans Oluştur</button>
+        </div>
+    </form>
+</section>
+
+<section class="section">
+    <div class="section-header">
+        <h2>Kayıtlı Lisanslar</h2>
+        <p class="muted">Duruma göre filtreleyin ve anlık olarak güncelleyin.</p>
+    </div>
+    <form method="get" class="actions" action="{{ url_for('licenses') }}">
+        <label>Durum Filtrele</label>
+        <select name="status_filter">
+            <option value="">Tümü</option>
+            {% for option in ['active', 'trial', 'revoked', 'expired'] %}
+            <option value="{{ option }}" {% if status_filter == option %}selected{% endif %}>{{ option|upper }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="ghost">Filtrele</button>
+    </form>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Anahtar</th>
+                    <th>Durum</th>
+                    <th>Kullanıcı</th>
+                    <th>Cihaz Limiti</th>
+                    <th>Süre Sonu</th>
+                    <th>Son Güncelleme</th>
+                    <th>İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for license in licenses %}
+                <tr>
+                    <td class="mono">{{ license.key }}</td>
+                    <td><span class="badge">{{ license.status.value|upper }}</span></td>
+                    <td>{{ license.user.display_name or license.user.email if license.user else '—' }}</td>
+                    <td>{{ license.max_devices }}</td>
+                    <td>{{ license.expires_at.strftime('%d.%m.%Y %H:%M') if license.expires_at else 'Sınırsız' }}</td>
+                    <td>{{ license.updated_at.strftime('%d.%m.%Y %H:%M') if license.updated_at else '—' }}</td>
+                    <td>
+                        <details>
+                            <summary>Düzenle</summary>
+                            <form method="post" action="{{ url_for('update_license_details', license_id=license.id) }}" class="form-grid">
+                                <label>Durum</label>
+                                <select name="status_value">
+                                    {% for option in ['active', 'trial', 'revoked', 'expired'] %}
+                                    <option value="{{ option }}" {% if license.status.value == option %}selected{% endif %}>{{ option|upper }}</option>
+                                    {% endfor %}
+                                </select>
+                                <label>Atanacak Kullanıcı</label>
+                                <select name="user_id">
+                                    <option value="">-- Atama yok --</option>
+                                    {% for user in users %}
+                                    <option value="{{ user.id }}" {% if license.user_id == user.id %}selected{% endif %}>{{ user.display_name or user.email }}</option>
+                                    {% endfor %}
+                                </select>
+                                <label>Cihaz Limiti</label>
+                                <input type="number" name="max_devices" value="{{ license.max_devices }}" min="1" />
+                                <label>Süre (gün, 0 = sınırsız)</label>
+                                <input type="number" name="expires_in_days" min="0" />
+                                <label>Not</label>
+                                <input type="text" name="notes" value="{{ license.notes or '' }}" />
+                                <div class="actions">
+                                    <button type="submit" class="primary">Kaydet</button>
+                                </div>
+                            </form>
+                            <form method="post" action="{{ url_for('delete_license', license_id=license.id) }}" onsubmit="return confirm('Lisans anahtarını silmek istediğinize emin misiniz?');">
+                                <button type="submit" class="outline">Sil</button>
+                            </form>
+                        </details>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="empty">Kayıtlı lisans bulunamadı.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
