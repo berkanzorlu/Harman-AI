@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+    <div class="section-header">
+        <h2>Kullanıcı Yönetimi</h2>
+        <p class="muted">Geliştirici ve son kullanıcı hesaplarını yönetin.</p>
+    </div>
+    <form method="post" action="{{ url_for('create_user') }}" class="card">
+        <h3>Yeni Kullanıcı</h3>
+        <div class="form-grid two">
+            <div>
+                <label>E-posta</label>
+                <input type="email" name="email" required />
+            </div>
+            <div>
+                <label>Görünen Ad</label>
+                <input type="text" name="display_name" placeholder="Opsiyonel" />
+            </div>
+            <div>
+                <label>Parola</label>
+                <input type="password" name="password" required />
+            </div>
+            <div>
+                <label>Yetki</label>
+                <select name="is_admin">
+                    <option value="false">Standart</option>
+                    <option value="true">Geliştirici</option>
+                </select>
+            </div>
+            <div>
+                <label>Self Update İzni</label>
+                <select name="allow_self_update">
+                    <option value="true">Açık</option>
+                    <option value="false">Kapalı</option>
+                </select>
+            </div>
+        </div>
+        <div class="actions">
+            <button type="submit" class="primary">Kullanıcı Oluştur</button>
+        </div>
+    </form>
+</section>
+
+<section class="section">
+    <div class="section-header">
+        <h2>Kullanıcı Listesi</h2>
+        <p class="muted">Hesap durumlarını, rollerini ve lisans atamalarını kontrol edin.</p>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Ad</th>
+                    <th>E-posta</th>
+                    <th>Durum</th>
+                    <th>Yetki</th>
+                    <th>Self Update</th>
+                    <th>İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr>
+                    <td>{{ user.display_name or '—' }}</td>
+                    <td class="mono">{{ user.email }}</td>
+                    <td>{% if user.is_active %}<span class="badge">AKTİF</span>{% else %}<span class="badge" style="background: rgba(248,113,113,0.2); color: var(--danger);">PASİF</span>{% endif %}</td>
+                    <td>{% if user.is_admin %}<span class="badge">ADMIN</span>{% else %}—{% endif %}</td>
+                    <td>{% if user.allow_self_update %}Açık{% else %}Kapalı{% endif %}</td>
+                    <td>
+                        <details>
+                            <summary>Düzenle</summary>
+                            <form method="post" action="{{ url_for('update_user', user_id=user.id) }}" class="form-grid">
+                                <label>Görünen Ad</label>
+                                <input type="text" name="display_name" value="{{ user.display_name or '' }}" />
+                                <label>Parola (değiştirmek için girin)</label>
+                                <input type="password" name="password" />
+                                <label>Durum</label>
+                                <select name="is_active">
+                                    <option value="true" {% if user.is_active %}selected{% endif %}>Aktif</option>
+                                    <option value="false" {% if not user.is_active %}selected{% endif %}>Pasif</option>
+                                </select>
+                                <label>Yetki</label>
+                                <select name="is_admin">
+                                    <option value="false" {% if not user.is_admin %}selected{% endif %}>Standart</option>
+                                    <option value="true" {% if user.is_admin %}selected{% endif %}>Geliştirici</option>
+                                </select>
+                                <label>Self Update</label>
+                                <select name="allow_self_update">
+                                    <option value="true" {% if user.allow_self_update %}selected{% endif %}>Açık</option>
+                                    <option value="false" {% if not user.allow_self_update %}selected{% endif %}>Kapalı</option>
+                                </select>
+                                <div class="actions">
+                                    <button type="submit" class="primary">Kaydet</button>
+                                </div>
+                            </form>
+                            <form method="post" action="{{ url_for('delete_user', user_id=user.id) }}" onsubmit="return confirm('Kullanıcıyı silmek istediğinize emin misiniz?');">
+                                <button type="submit" class="outline">Sil</button>
+                            </form>
+                        </details>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty">Kullanıcı bulunamadı.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-header">
+        <h2>Deneme Lisansları</h2>
+        <p class="muted">Süreye bağlı olarak otomatik kapanacak lisanslar.</p>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Anahtar</th>
+                    <th>Kullanıcı</th>
+                    <th>Bitiş Tarihi</th>
+                    <th>Kalan Gün</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for license in trial_licenses %}
+                <tr>
+                    <td class="mono">{{ license.key }}</td>
+                    <td>{{ license.user.display_name or license.user.email if license.user else '—' }}</td>
+                    <td>{{ license.expires_at.strftime('%d.%m.%Y %H:%M') if license.expires_at else '—' }}</td>
+                    <td>
+                        {% if license.expires_at %}
+                            {% set expires_at = license.expires_at %}
+                            {% if expires_at.tzinfo is none %}
+                                {% set expires_at = expires_at.replace(tzinfo=now.tzinfo) %}
+                            {% endif %}
+                            {{ ((expires_at - now).days) }} gün
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="empty">Aktif deneme lisansı yok.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

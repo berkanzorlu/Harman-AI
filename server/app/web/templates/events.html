@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+    <div class="section-header">
+        <h2>Günlük Kayıtları</h2>
+        <p class="muted">Harman AI ve bağlı istemcilerin gerçekleştirdiği işlemleri izleyin.</p>
+    </div>
+    <form method="get" action="{{ url_for('events') }}" class="actions">
+        <label>Kayıt Sayısı</label>
+        <input type="number" name="limit" value="{{ limit }}" min="10" max="500" />
+        <button type="submit" class="ghost">Yenile</button>
+    </form>
+</section>
+
+<section class="section">
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Zaman</th>
+                    <th>Tip</th>
+                    <th>Kullanıcı</th>
+                    <th>Cihaz</th>
+                    <th>Detay</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for event in events %}
+                <tr>
+                    <td>{{ event.created_at.strftime('%d.%m.%Y %H:%M:%S') }}</td>
+                    <td class="mono">{{ event.type }}</td>
+                    <td>{{ event.user.display_name or event.user.email if event.user else '—' }}</td>
+                    <td>{{ event.device.hwid if event.device else '—' }}</td>
+                    <td><pre>{{ event.payload_json | safe }}</pre></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Henüz günlük kaydı bulunamadı.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
