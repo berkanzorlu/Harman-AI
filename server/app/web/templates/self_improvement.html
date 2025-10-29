@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+    <div class="section-header">
+        <h2>Otomatik Öğrenim Raporları</h2>
+        <p class="muted">Harman AI'nin kendi kendine uyguladığı düzeltmeleri ve öğrenimlerini izleyin.</p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Zaman</th>
+                    <th>Durum</th>
+                    <th>Modül</th>
+                    <th>Olay</th>
+                    <th>Detay</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for report in reports %}
+                <tr>
+                    <td>{{ report.created_at.strftime('%d.%m.%Y %H:%M:%S') }}</td>
+                    <td class="mono">{{ report.payload.status or report.payload.event or '—' }}</td>
+                    <td>{{ report.payload.module or '—' }}</td>
+                    <td>{{ report.payload.event or report.type }}</td>
+                    <td><pre>{{ report.payload_json | safe }}</pre></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Henüz otomatik öğrenim raporu bulunamadı.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

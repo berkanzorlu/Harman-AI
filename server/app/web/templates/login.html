@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harman AI Geliştirici Girişi</title>
+    <link rel="stylesheet" href="{{ url_for('admin-static', path='css/portal.css') }}" />
+</head>
+<body class="login-body">
+    <div class="login-card">
+        <div class="login-brand">
+            <span class="portal-logo">H</span>
+            <div>
+                <h1>Harman AI Supreme</h1>
+                <p>Geliştirici Kontrol Merkezi</p>
+            </div>
+        </div>
+        <form method="post" action="{{ url_for('login_submit') }}" class="login-form">
+            <label for="email">E-posta</label>
+            <input type="email" id="email" name="email" placeholder="developer@harman.ai" required />
+
+            <label for="password">Parola</label>
+            <input type="password" id="password" name="password" placeholder="••••••" required />
+
+            {% if error %}
+            <p class="form-error">{{ error }}</p>
+            {% endif %}
+
+            <button type="submit" class="primary full">Giriş Yap</button>
+        </form>
+    </div>
+</body>
+</html>
