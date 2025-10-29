@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+    <div class="section-header">
+        <h2>Hata Raporları</h2>
+        <p class="muted">Sesli asistanın karşılaştığı sorunları ve otomatik düzeltme girişimlerini görüntüleyin.</p>
+    </div>
+    <form method="get" action="{{ url_for('errors') }}" class="actions">
+        <label>Kayıt Sayısı</label>
+        <input type="number" name="limit" value="{{ limit }}" min="10" max="500" />
+        <button type="submit" class="ghost">Yenile</button>
+    </form>
+</section>
+
+<section class="section">
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Zaman</th>
+                    <th>Komut</th>
+                    <th>Uygulanan Komut</th>
+                    <th>Durum</th>
+                    <th>Detay</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for event in events %}
+                <tr>
+                    <td>{{ event.created_at.strftime('%d.%m.%Y %H:%M:%S') }}</td>
+                    <td class="mono">{{ event.command or '—' }}</td>
+                    <td class="mono">{{ event.attempted_command or '—' }}</td>
+                    <td>
+                        {% if event.auto_fix_success %}
+                            <span class="badge success">Çözüldü</span>
+                        {% else %}
+                            <span class="badge warning">Bekliyor</span>
+                        {% endif %}
+                    </td>
+                    <td><pre>{{ event.payload_json | safe }}</pre></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">Henüz hata kaydı bulunamadı.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
