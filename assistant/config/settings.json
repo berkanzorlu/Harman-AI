@@ -1,0 +1,41 @@
+{
+  "module_repository": {
+    "manifest_url": "https://example.com/harman/modules.json"
+  },
+  "sandbox": {
+    "enabled": true
+  },
+  "permissions": {
+    "blocked_imports": ["os", "subprocess"],
+    "blocked_calls": ["eval", "exec"]
+  },
+  "module_permissions": {
+    "system_control": {"enabled": true},
+    "file_search": {"enabled": true},
+    "screen_brightness": {"enabled": true}
+  },
+  "api_keys": {
+    "openrouter": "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",
+    "gemini": "AIzaSyBQAEcBR-R0XEAbwmRh-ZyIoqrysojdkgE"
+  },
+  "license": {
+    "server_url": "http://127.0.0.1:8000/"
+  },
+  "settings": {
+    "license_server_url": "http://127.0.0.1:8000/"
+  },
+  "audio": {
+    "vad": {
+      "sample_rate": 16000,
+      "frame_ms": 20,
+      "min_speech_duration_ms": 120,
+      "mode": 2
+    }
+  },
+  "self_improvement": {
+    "scan_interval_seconds": 300,
+    "failure_threshold": 3,
+    "max_auto_modules": 5
+  },
+  "storage_path": "C:/harman"
+}
